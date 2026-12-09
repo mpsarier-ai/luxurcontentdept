@@ -1159,6 +1159,12 @@ header,.hub-header{position:static !important;background:transparent !important;
 .act-card.dark{background:var(--black);color:var(--cream)}.act-card.dark span{color:rgba(237,235,230,.7)}
 .act-card.rosa{background:var(--rosa)}.act-card.rosa span{color:#5a3a40}
 a.act-card{text-decoration:none}
+.sync-pill{display:block;width:100%;border:none;text-align:left;border-radius:14px;padding:10px 14px;margin:-4px 0 12px;font-family:'Poppins',sans-serif;font-size:12px;font-weight:500;color:#7a5e00;background:#f3ead3;cursor:pointer}
+.sync-pill.bad{background:#f2dad8;color:#8f2f2a}
+.sync-row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(0,0,0,.06);font-size:12.5px}
+.sync-row .dot{width:9px;height:9px;border-radius:50%;background:var(--green-ok);flex:none}
+.sync-row.stale .dot{background:var(--red-out)}.sync-row.warn .dot{background:var(--yellow-low)}
+.sync-row .t{flex:1;min-width:0}.sync-row small{display:block;color:var(--grey);font-size:10.5px}
 .inv-tools{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
 .inv-tools input{flex:1 1 160px;border:none;background:var(--paper);border-radius:999px;padding:10px 14px;font-size:13px;outline:none;box-shadow:0 1px 2px rgba(0,0,0,.05);font-family:'Poppins',sans-serif}
 .pill{border:none;background:var(--paper);border-radius:999px;padding:9px 13px;font-size:12px;font-weight:600;color:var(--black);box-shadow:0 1px 2px rgba(0,0,0,.05);cursor:pointer;font-family:'Poppins',sans-serif}
@@ -1546,6 +1552,8 @@ a.act-card{text-decoration:none}
   <!-- HUB HOME · brief del día: tus tareas + a tener en cuenta -->
   <section id="hubHome" class="hub-brief">
     <div class="home-hero" id="homeHero"><div class="k" id="briefDate">—</div><p class="say">Cargando tu día…</p></div>
+    <button class="sync-pill" id="syncPill" hidden></button>
+    <div class="need-sheet" id="syncSheet"><div class="bg" data-sync-close></div><div class="pn" id="syncSheetBody"></div></div>
 
     <div id="briefTasksWrap">
       <h2 class="brief-title">Tus tareas de hoy</h2>
@@ -4501,7 +4509,28 @@ setInterval(() => { if (document.visibilityState === 'visible' && typeof user !=
 // ═══ Inicio · hero del día ═══
 // Una frase con lo que importa hoy: tus piezas, la meta de la tienda y lo que llega esta semana.
 let homeMine = null, homeName = '';
+// ═══ Salud de las sincronizaciones (vista sync_health) ═══
+let syncHealthRows = [];
+function agoLabel(iso){ if (!iso) return 'nunca'; const m = Math.round((Date.now() - new Date(iso)) / 60000); if (m < 2) return 'ahora'; if (m < 60) return `hace ${m} min`; const hh = Math.round(m / 60); if (hh < 36) return `hace ${hh} h`; return `hace ${Math.round(hh / 24)} días`; }
+async function loadSyncHealth(){
+  const pill = document.getElementById('syncPill'); if (!pill) return;
+  const { data, error } = await supabase.from('sync_health').select('*'); if (error){ console.warn('sync_health', error.message); return; }
+  syncHealthRows = data || [];
+  const stale = syncHealthRows.filter(r => r.stale), failing = syncHealthRows.filter(r => !r.stale && r.last_ok === false);
+  if (!stale.length && !failing.length){ pill.hidden = true; return; }
+  pill.hidden = false; pill.className = 'sync-pill' + (stale.length ? ' bad' : '');
+  pill.textContent = stale.length ? `${stale.map(r => r.label).join(', ')} sin refrescar (${stale.map(r => agoLabel(r.data_updated_at || r.last_success_at)).join(', ')}). Toca para ver` : `${failing.map(r => r.label).join(', ')} falló la última vez, los datos siguen al día. Toca para ver`;
+}
+function openSyncSheet(){
+  const body = document.getElementById('syncSheetBody');
+  body.innerHTML = `<div class="gr"></div><h3>Fuentes de datos</h3><div class="sub">Qué tan frescos están los números que ves y si los jobs están corriendo</div>` +
+    syncHealthRows.sort((a, b) => (b.stale - a.stale) || a.label.localeCompare(b.label)).map(r => `<div class="sync-row ${r.stale ? 'stale' : r.last_ok === false ? 'warn' : ''}"><span class="dot"></span><div class="t">${escapeHtml(r.label)}<small>${r.data_updated_at ? 'datos ' + agoLabel(r.data_updated_at) + ', ' : ''}última corrida ${agoLabel(r.last_run_at)}${r.last_ok === false ? ', falló' + (r.detail ? ': ' + escapeHtml(String(r.detail).slice(0, 90)) : '') : r.last_ok ? ', bien' : ''}${r.fails_24h ? `, ${r.fails_24h} fallas en 24 h` : ''}</small></div><span style="font-size:11px;color:var(--grey)">cada ${r.every_minutes >= 1440 ? 'día' : r.every_minutes >= 60 ? (r.every_minutes / 60) + ' h' : r.every_minutes + ' min'}</span></div>`).join('') +
+    `<div class="sh-acts"><button class="sh-btn" data-sync-close style="flex:1">Cerrar</button></div>`;
+  document.getElementById('syncSheet').classList.add('on');
+}
+document.addEventListener('click', e => { if (e.target.id === 'syncPill') openSyncSheet(); if (e.target.closest('[data-sync-close]')) document.getElementById('syncSheet')?.classList.remove('on'); });
 async function renderHomeHero(){
+  loadSyncHealth().catch(() => {});
   const el = document.getElementById('homeHero'); if (!el || !user) return;
   const now = new Date(Date.now() - 5 * 3600_000), today = now.toISOString().slice(0, 10);
   const in7 = new Date(now.getTime() + 7 * 86400_000).toISOString().slice(0, 10);
