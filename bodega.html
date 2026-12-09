@@ -169,7 +169,7 @@ const fmtD = iso => { const d = new Date(iso); return `${d.getDate()} ${MES[d.ge
 const shortName = t => String(t || '').replace(/^JEAN(S)?\s+/i, '');
 function setSync(s, l){ $('syncDot').className = 'sync-dot ' + s; $('syncLabel').textContent = l; }
 
-const state = { user: null, catalog: [], moves: [], transfers: [], sendGid: null };
+const state = { user: null, catalog: [], moves: [], transfers: [], stockRows: [], sendGid: null };
 
 // ═══════════════════ ESCENA 3D ═══════════════════
 const stage = $('stage');
@@ -366,16 +366,10 @@ tick();
 document.fonts?.ready.then(() => { const t = makeSignTex(); sign.material.map = t; sign.material.needsUpdate = true; });
 
 // ═══════════════════ DATOS ═══════════════════
+// El saldo de la casa viene de la vista bodega_stock (la misma que usa el inicio)
 function stockCasa(){
-  const m = new Map();
-  for (const r of state.moves){
-    const k = (r.product_gid || r.product_title) + '|' + r.size;
-    const e = m.get(k) || { gid: r.product_gid, title: r.product_title, size: r.size, casa: 0 };
-    if (r.to_loc === 'casa') e.casa += r.qty; else if (r.from_loc === 'casa') e.casa -= r.qty;
-    m.set(k, e);
-  }
   const byProd = new Map();
-  for (const x of m.values()){ if (x.casa <= 0) continue; const k = x.gid || x.title; const e = byProd.get(k) || { gid: x.gid, title: x.title, sizes: [], total: 0 }; e.sizes.push(x); e.total += x.casa; byProd.set(k, e); }
+  for (const r of state.stockRows){ const x = { gid: r.product_gid, title: r.product_title, size: r.size, casa: r.en_casa }; if (x.casa <= 0) continue; const k = x.gid || x.title; const e = byProd.get(k) || { gid: x.gid, title: x.title, sizes: [], total: 0 }; e.sizes.push(x); e.total += x.casa; byProd.set(k, e); }
   return [...byProd.values()].map(p => { p.sizes.sort((a, b) => sizeIdx(a.size) - sizeIdx(b.size)); return p; }).sort((a, b) => b.total - a.total);
 }
 const photoOf = (gid, title) => { const p = state.catalog.find(x => x.gid === gid) || state.catalog.find(x => x.title === title); return p && p.image ? p.image : null; };
@@ -383,13 +377,14 @@ const pending = () => state.transfers.filter(t => t.status === 'en_camino');
 const linesQty = t => (t.lines || []).reduce((n, l) => n + (l.qty || 0), 0);
 
 async function loadAll(){
-  const [mv, tr, cat] = await Promise.all([
-    supabase.from('bodega_moves').select('*').order('created_at', { ascending: false }).limit(600),
+  const [mv, tr, cat, st] = await Promise.all([
+    supabase.from('bodega_moves').select('*').order('created_at', { ascending: false }).limit(200),
     supabase.from('bodega_transfers').select('*').order('created_at', { ascending: false }).limit(60),
-    supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle()
+    supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle(),
+    supabase.from('bodega_stock').select('*')
   ]);
   if (mv.error){ setSync('offline', 'Sin acceso'); $('login').classList.add('show'); return; }
-  state.moves = mv.data || []; state.transfers = tr.data || [];
+  state.moves = mv.data || []; state.transfers = tr.data || []; state.stockRows = st.data || [];
   state.catalog = (cat.data && Array.isArray(cat.data.products)) ? cat.data.products : [];
   renderAll(); setSync('connected', 'Sincronizado');
 }

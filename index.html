@@ -2936,32 +2936,31 @@ document.addEventListener('click', e => {
 // La casa es una sub-ubicación de LUXUR Medellín. Shopify no la conoce: lo que
 // hay en Shopify Medellín es casa + tienda. Aquí se lleva el libro de la casa.
 const BODEGA_FN = SUPABASE_URL + '/functions/v1/bodega-shopify';
+// Los saldos salen de las vistas bodega_stock (casa) y bodega_casa_tienda (Medellín = casa + tienda)
 async function loadBodega(){
-  const [{ data, error }, med] = await Promise.all([
-    supabase.from('bodega_moves').select('*').order('created_at', { ascending: false }).limit(2000),
-    supabase.from('medellin_stock').select('*')
+  const [{ data, error }, st, ct] = await Promise.all([
+    supabase.from('bodega_moves').select('*').order('created_at', { ascending: false }).limit(300),
+    supabase.from('bodega_stock').select('*'),
+    supabase.from('bodega_casa_tienda').select('*')
   ]);
   if (error){ console.warn('bodega:', error.message); return; }
   bodega = data || [];
-  medellin = med.data || [];
+  bodegaStockRows = st.data || [];
+  casaTienda = ct.data || [];
   renderBodega(); renderQuantities();
 }
-let medellin = [];   // snapshot de Shopify Medellín por talla (casa + tienda)
-function tiendaOf(gid, size){
-  const m = medellin.find(x => x.product_gid === gid && x.size === size); if (!m) return null;
-  const c = bodegaStock().find(x => x.gid === gid && x.size === size);
-  return m.available - ((c && c.casa) || 0);
-}
+let bodegaStockRows = [];   // vista bodega_stock
+let casaTienda = [];        // vista bodega_casa_tienda
+function tiendaOf(gid, size){ const r = casaTienda.find(x => x.product_gid === gid && x.size === size); return r ? r.tienda : null; }
 // ═══ Bodega · cantidades casa vs tienda ═══
 function quantityRows(){
   const stock = bodegaStock();
   const byProd = new Map();
-  for (const m of medellin){
+  for (const m of casaTienda){
     const e = byProd.get(m.product_gid) || { gid: m.product_gid, title: m.title, image: m.image, sizes: [], casa: 0, tienda: 0, med: 0, low: 0, odd: 0 };
-    const c = stock.find(x => x.gid === m.product_gid && x.size === m.size); const casa = (c && c.casa) || 0;
-    const tienda = m.available - casa;
-    e.sizes.push({ size: m.size, casa, tienda, med: m.available, low: tienda <= 0 && casa > 0, odd: casa > m.available });
-    e.casa += casa; e.tienda += tienda; e.med += m.available; if (tienda <= 0 && casa > 0) e.low++; if (casa > m.available) e.odd++;
+    const casa = m.casa, tienda = m.tienda;
+    e.sizes.push({ size: m.size, casa, tienda, med: m.medellin, low: tienda <= 0 && casa > 0, odd: casa > m.medellin });
+    e.casa += casa; e.tienda += tienda; e.med += m.medellin; if (tienda <= 0 && casa > 0) e.low++; if (casa > m.medellin) e.odd++;
     byProd.set(m.product_gid, e);
   }
   // referencias con casa pero que no están en Medellín
@@ -2982,12 +2981,12 @@ function renderQuantities(){
   if (q) rows = rows.filter(p => (p.title || '').toLowerCase().includes(q));
   const lows = rows.filter(p => p.low > 0).sort((a, b) => b.low - a.low);
   document.getElementById('qtLowMeta').textContent = lows.length ? `${lows.length}` : 'nada pendiente';
-  low.innerHTML = lows.length ? lows.slice(0, 20).map(qtCard).join('') : `<div class="fa-empty" style="flex:1 0 100%">${medellin.length ? 'La tienda tiene de todo lo que hay en la casa' : 'Todavía no hay foto de Shopify Medellín'}</div>`;
+  low.innerHTML = lows.length ? lows.slice(0, 20).map(qtCard).join('') : `<div class="fa-empty" style="flex:1 0 100%">${casaTienda.length ? 'La tienda tiene de todo lo que hay en la casa' : 'Todavía no hay foto de Shopify Medellín'}</div>`;
   const rest = rows.filter(p => p.med > 0 || p.casa > 0).sort((a, b) => (b.casa - a.casa) || (b.med - a.med));
   document.getElementById('qtMeta').textContent = `${rest.length} referencias`;
   const lim = window.__qtAll ? 400 : 24;
   all.innerHTML = rest.slice(0, lim).map(qtCard).join('') + (rest.length > lim ? `<button class="qtc" id="qtMore" style="align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);box-shadow:none;color:var(--grey)">${rest.length - lim} más</button>` : '') || '<div class="fa-empty" style="flex:1 0 100%">Sin referencias</div>';
-  const upd = medellin.length ? medellin.reduce((m, x) => x.updated_at > m ? x.updated_at : m, '') : '';
+  const upd = casaTienda.length ? casaTienda.reduce((m, x) => x.foto_shopify > m ? x.foto_shopify : m, '') : '';
   document.getElementById('qtHint').textContent = upd ? `Shopify Medellín es casa más tienda, foto de las ${new Date(upd).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}. Toca una referencia para contar, trasladar o devolver` : 'Shopify Medellín es casa más tienda. La tienda se calcula como Medellín menos lo que hay en la casa';
   document.querySelectorAll('[data-qt]').forEach(b => b.addEventListener('click', () => openQtSheet(b.getAttribute('data-qt'))));
   const more = document.getElementById('qtMore'); if (more) more.addEventListener('click', () => { window.__qtAll = true; renderQuantities(); });
@@ -3022,15 +3021,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'qtSearch') renderQuantities(); });
 function bodegaStock(){
-  const m = new Map();
-  for (const r of bodega){
-    const k = (r.product_gid || r.product_title) + '|' + r.size;
-    const e = m.get(k) || { gid: r.product_gid, title: r.product_title, size: r.size, casa: 0, last: r.created_at };
-    if (r.to_loc === 'casa') e.casa += r.qty; else if (r.from_loc === 'casa') e.casa -= r.qty;
-    if (r.created_at > e.last) e.last = r.created_at;
-    m.set(k, e);
-  }
-  return [...m.values()];
+  return bodegaStockRows.map(r => ({ gid: r.product_gid, title: r.product_title, size: r.size, casa: r.en_casa, last: r.ultimo_movimiento }));
 }
 function renderBodega(){
   const el = document.getElementById('bdList'), hist = document.getElementById('bdHist'), hero = document.getElementById('bdHero');
@@ -4753,17 +4744,21 @@ async function loadPipeline(){
 }
 
 // ═══ Insumos · garras, botones, taches, etiquetas, marquillas ═══
-let supplyItems = [], supplyMoves = [];
+let supplyItems = [], supplyMoves = [], supplyStockRows = [], supplyBalanceRows = [], pipelineAbierto = [];
 const SUPPLY_KIND = { garra: 'Garra', boton: 'Botones', tache: 'Taches', etiqueta: 'Etiqueta', marquilla: 'Marquilla' };
 const SUPPLY_GLYPH = { garra: 'G', boton: 'B', tache: 'T', etiqueta: 'E', marquilla: 'M' };
 const CONSUMED_STAGES = ['proceso', 'lavanderia', 'terminacion', 'entrega'];
+// Los números salen de las vistas de Postgres (supply_stock, supply_balance, pipeline_abierto): una sola verdad.
 async function loadSupplies(){
-  const [it, mv] = await Promise.all([
+  const [it, mv, st, bal, pa] = await Promise.all([
     supabase.from('supply_items').select('*').order('kind').order('name'),
-    supabase.from('supply_moves').select('*').order('created_at', { ascending: false }).limit(3000)
+    supabase.from('supply_moves').select('*').order('created_at', { ascending: false }).limit(3000),
+    supabase.from('supply_stock').select('*'),
+    supabase.from('supply_balance').select('*'),
+    supabase.from('pipeline_abierto').select('id,supplier_id,quantity,garra_id,insumos_consumidos,vencida')
   ]);
   if (it.error){ console.warn('supply_items', it.error.message); return; }
-  supplyItems = it.data || []; supplyMoves = mv.data || [];
+  supplyItems = it.data || []; supplyMoves = mv.data || []; supplyStockRows = st.data || []; supplyBalanceRows = bal.data || []; pipelineAbierto = pa.data || [];
   renderSupplies();
 }
 // ¿el insumo aplica a esta referencia?
@@ -4772,30 +4767,15 @@ function supplyApplies(item, e){
   if (item.kind === 'tache') return !item.only_supplier_id || item.only_supplier_id === e.supplier_id;
   return true;
 }
-// referencias abiertas que todavía no han consumido insumos (antes de proceso)
+// referencias abiertas que todavía no han consumido insumos (antes de proceso, y no vencidas)
 function pendingEntries(){
-  return pipeline.filter(e => e.status === 'pendiente' && (e.quantity || 0) > 0).filter(e => {
-    if (CONSUMED_STAGES.includes(e.stage)) return false;
-    const b = e.batch_id ? batches.find(x => x.id === e.batch_id) : null;
-    if (b && CONSUMED_STAGES.includes(b.batch_stage)) return false;
-    return !supplyMoves.some(m => m.kind === 'consumo' && m.pipeline_id === e.id);
-  });
+  const consumed = new Set(supplyMoves.filter(m => m.kind === 'consumo').map(m => m.pipeline_id));
+  return pipelineAbierto.filter(e => (e.quantity || 0) > 0 && !e.insumos_consumidos && !e.vencida && !consumed.has(e.id));
 }
-function supplyStock(item){
-  return supplyMoves.filter(m => m.item_id === item.id).reduce((n, m) => n + (m.kind === 'compra' || m.kind === 'devolucion' ? m.qty : m.kind === 'entrega' ? -m.qty : m.kind === 'ajuste' ? m.qty : 0), 0);
-}
+function supplyStock(item){ const r = supplyStockRows.find(x => x.item_id === item.id); return r ? r.en_luxur : 0; }
 function supplyBySupplier(item){
-  return suppliers.map(s => {
-    const mv = supplyMoves.filter(m => m.item_id === item.id && m.supplier_id === s.id);
-    const entregado = mv.filter(m => m.kind === 'entrega').reduce((n, m) => n + m.qty, 0);
-    const devuelto = mv.filter(m => m.kind === 'devolucion').reduce((n, m) => n + m.qty, 0);
-    const consumido = mv.filter(m => m.kind === 'consumo').reduce((n, m) => n + m.qty, 0);
-    const tiene = entregado - devuelto - consumido;
-    const refs = pendingEntries().filter(e => e.supplier_id === s.id && supplyApplies(item, e));
-    const necesita = refs.reduce((n, e) => n + e.quantity * (item.per_jean || 1), 0);
-    const aplica = item.kind !== 'tache' || !item.only_supplier_id || item.only_supplier_id === s.id;
-    return { s, entregado, devuelto, consumido, tiene, necesita, falta: Math.max(0, necesita - tiene), refs: refs.length, aplica };
-  }).filter(x => x.aplica);
+  return supplyBalanceRows.filter(r => r.item_id === item.id).map(r => ({ s: suppliers.find(s => s.id === r.supplier_id) || { id: r.supplier_id, name: r.supplier_name }, entregado: r.entregado, devuelto: r.devuelto, consumido: r.consumido, tiene: r.tiene, necesita: r.necesita, falta: r.falta, refs: r.refs, aplica: true }))
+    .sort((a, b) => b.necesita - a.necesita || a.s.name.localeCompare(b.s.name));
 }
 function supplyOrder(item){
   const falta = supplyBySupplier(item).reduce((n, x) => n + x.falta, 0);
