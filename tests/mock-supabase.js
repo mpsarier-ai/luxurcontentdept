@@ -5,7 +5,7 @@
 // Filosofía: nunca falla, siempre devuelve { data, error: null }. Las semillas de abajo
 // cubren lo mínimo para que cada sección renderice su estado "con datos" y no el vacío.
 (function () {
-  const ME = { email: 'mpsarier@gmail.com', name: 'Paulina', role: 'lead', color: '#C9868E', focus: null, can_approve: true, aliases: [], perms: ['approve', 'launches', 'payments', 'collection', 'admin'], active: true };
+  const ME = { email: 'mpsarier@gmail.com', name: 'Paulina', role: 'lead', color: '#C9868E', focus: null, can_approve: true, aliases: [], perms: ['approve', 'launches', 'payments', 'collection', 'admin', 'caja'], active: true };
   const TEAM = [
     ME,
     { email: 'isabellasalazara13@gmail.com', name: 'Isa', role: 'designer', color: '#5a7a4f', focus: null, can_approve: false, aliases: ['isasazar@hotmail.com'], perms: ['launches', 'payments', 'collection'], active: true },
@@ -38,6 +38,19 @@
       { product_gid: PRODUCT.gid, title: PRODUCT.title, image: null, size: 'M', medellin: 8, casa: 6, tienda: 2, foto_shopify: null },
     ],
     medellin_stock: [{ product_gid: PRODUCT.gid, size: 'M', available: 8, title: PRODUCT.title, image: null, updated_at: new Date().toISOString() }],
+    inv_por_talla: [
+      { product_id: 'jean-prueba', nombre: 'JEAN WIDE LEG FIT DIRTY AZUL', seccion: 'JEANS', orden: 10, archivado: false, product_gid: PRODUCT.gid, size: 'S', talla_orden: 3, tienda: 1, bodega: 6, shopify: 7, diferencia: 0, image: null, foto_shopify: null, no_subir: false },
+      { product_id: 'jean-prueba', nombre: 'JEAN WIDE LEG FIT DIRTY AZUL', seccion: 'JEANS', orden: 10, archivado: false, product_gid: PRODUCT.gid, size: 'M', talla_orden: 4, tienda: 4, bodega: 2, shopify: 8, diferencia: -2, image: null, foto_shopify: null, no_subir: false },
+      { product_id: 'tank-prueba', nombre: 'TANK TOP WASHED GRIS', seccion: 'TANK TOPS', orden: 20, archivado: false, product_gid: null, size: 'S', talla_orden: 3, tienda: 9, bodega: 0, shopify: null, diferencia: null, image: null, foto_shopify: null, no_subir: false },
+    ],
+    inv_moves: [{ id: 'venta-pos-hoy', tipo: 'venta', ubic: 'tienda', cambio: false, fecha: iso(today), ref: 'Ventas POS · 1 ud', nota: 'Pedidos: #9100', pedidos: ['#9100'], source: 'pos', created_by: 'Shopify POS', created_at: new Date().toISOString(), anulado_at: null, anulado_by: null, inv_lines: [{ product_id: 'jean-prueba', size: 'M', qty: -1, loc: 'tienda', replaced_at: null }] }],
+    inv_revision: [],
+    inv_settings: [{ key: 'revisar_desde', value: '2026-01-01T00:00:00Z' }, { key: 'caja_inicio', value: '2026-01-01T00:00:00Z' }, { key: 'cuentas', value: ['Daviplata', 'Bancolombia Luxur'] }],
+    shop_orders: [{ numero: '9101', cliente: 'Clienta Web', fecha: new Date().toISOString(), origen: 'web', es_pos_medellin: false, pos_otra: false, cancelado: false, estado_envio: 'UNFULFILLED', total: 219000, pasarela: 'Transferencia bancaria', efectivo: 0, lineas: [{ titulo: 'JEAN WIDE LEG FIT DIRTY AZUL', talla: 'S', cantidad_original: 1, cantidad_actual: 1 }] }],
+    tienda_pendientes: [{ id: 'pe1', titulo: 'Subir Velvet S', detalle: null, para: 'Isa', limite: null, estado: 'pendiente', historial: [], created_at: new Date().toISOString() }],
+    saldos: [{ id: 'sa1', tipo: 'favor', pedido: '9000', nombre: 'Clienta', valor: 50000, detalle: null, estado: 'pendiente', resuelto_at: null, created_at: new Date().toISOString() }],
+    caja_moves: [{ id: 'cm1', tipo: 'salida', monto: 20000, concepto: 'Mensajero', fecha: iso(today), quien: 'Isa', created_by: ME.email, created_at: new Date().toISOString() }],
+    pagos: [],
     shipments: [
       { order_name: '#9001', order_created_at: iso(new Date(today - 5 * 864e5)) + 'T10:00:00Z', customer_name: 'Clienta Prueba', city: 'Bogotá', shipping_method: 'Envío nacional', is_local: false, financial_status: 'PAID', fulfillment_status: 'FULFILLED', fulfilled_at: iso(new Date(today - 4 * 864e5)) + 'T12:00:00Z', tracking_number: 'TRK1', carrier: 'Coordinadora', step: -1, status_label: 'Novedad', last_event_at: iso(new Date(today - 2 * 864e5)) + 'T12:00:00Z', eta: null, delivered_at: null, incidence: true, incidence_type: 'Dirección errada', events: [], source: 'envioclick_live', items: [{ title: PRODUCT.title, size: 'M', qty: 1, image: null }], resolved_note: null, resolved_at: null, updated_at: new Date().toISOString() },
       { order_name: '#9002', order_created_at: iso(new Date(today - 1 * 864e5)) + 'T10:00:00Z', customer_name: null, city: 'Medellín', shipping_method: 'Mensajero local', is_local: true, financial_status: 'PAID', fulfillment_status: 'UNFULFILLED', fulfilled_at: null, tracking_number: null, carrier: null, step: 0, status_label: 'Sin despachar', last_event_at: null, eta: null, delivered_at: null, incidence: false, incidence_type: null, events: [], source: 'shopify', items: [{ title: PRODUCT.title, size: 'S', qty: 2, image: null }], resolved_note: null, resolved_at: null, updated_at: new Date().toISOString() },

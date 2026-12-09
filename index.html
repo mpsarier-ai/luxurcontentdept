@@ -139,7 +139,7 @@
       <div id="briefPayments" class="brief-list"></div>
     </div>
     <a class="fa-inv-link" id="colLink" href="coleccion.html" hidden>🧵 Atelier · colección y órdenes de compra <span>›</span></a>
-    <a class="fa-inv-link" href="#bodega" data-section="bodega">Bodega casa, recepción y traslados a la tienda <span>›</span></a>
+    <a class="fa-inv-link" href="#bodega" data-section="bodega">Inventario de tienda y bodega <span>›</span></a>
     <!-- Cumplimiento por proveedor -->
     <div class="sc-card" id="supScore" hidden></div>
     <!-- Link único del proveedor seleccionado -->
@@ -313,37 +313,54 @@
   </section>
 </div>
 
-  <!-- BODEGA CASA · sub-ubicación de LUXUR Medellín. Solo recepción y traslado. -->
+  <!-- INVENTARIO · tienda y bodega como libros propios (assets/bodega.js) -->
   <section id="hubBodega" class="hub-section" hidden>
     <button class="hub-back" data-hub-back>Inicio</button>
-    <div class="sec-hero" id="bdHero"><div class="k">Bodega casa</div><p class="say">Cargando la casa…</p></div>
+    <div class="sec-hero" id="ivHero"><div class="k">Inventario Medellín</div><p class="say">Cargando el inventario…</p></div>
     <div class="rail">
-      <a class="act-card rosa" href="bodega.html"><b>Ver la bodega en 3D</b><span>La casa y la tienda: envía cajas y confirma lo que llega</span></a>
-      <button class="act-card" id="bdReceiveBtn"><b>Recibir lote</b><span>Llega producción a la casa y, si quieres, suma en Shopify Medellín</span></button>
-      <button class="act-card dark" id="bdMoveBtn"><b>Trasladar a tienda</b><span>Sale de la casa a la tienda, Shopify no cambia</span></button>
-      <button class="act-card" id="bdReturnBtn"><b>Devolver a la casa</b><span>Vuelve de la tienda a la casa</span></button>
+      <button class="act-card dark" id="ivRegBtn"><b>Registrar mercancía</b><span>Entra, sale, sube a tienda o cambio de talla</span></button>
+      <button class="act-card rosa" id="ivAskBtn"><b>Asistente</b><span>"descontar pedidos 13063 13062" o "ingresar low dirty 2XS 3S"</span></button>
+      <a class="act-card" href="#tienda" data-section="tienda"><b>Caja y pendientes</b><span>Efectivo, transferencias, saldos de clientas y pendientes</span></a>
+      <a class="act-card" href="bodega.html"><b>Ver en 3D</b><span>La bodega y la tienda, con cajas que se mueven</span></a>
+      <button class="act-card" id="ivXlsBtn"><b>Descargar Excel</b><span>Inventario por talla y movimientos</span></button>
     </div>
-    <div class="sub-tabs" data-tabs="bd">
-      <button class="on" data-tab="cantidades">Cantidades</button>
-      <button data-tab="casa">En casa</button>
-      <button data-tab="historial">Movimientos</button>
+    <div class="sub-tabs" data-tabs="iv">
+      <button class="on" data-tab="tienda">Tienda</button>
+      <button data-tab="bodega">Bodega</button>
+      <button data-tab="subir">Subir</button>
+      <button data-tab="revisar">Por revisar</button>
+      <button data-tab="shopify">vs Shopify</button>
+      <button data-tab="movs">Movimientos</button>
     </div>
-    <div data-panel="bd:cantidades">
-      <div class="inv-tools"><input type="text" id="qtSearch" placeholder="Buscar una referencia…"><button class="pill" id="qtCountBtn">Contar la casa</button></div>
-      <div class="eyebrow"><span>Hay que bajar a la tienda</span><span id="qtLowMeta"></span></div>
-      <div class="rail" id="qtLow"></div>
-      <div class="eyebrow"><span>Casa y tienda por referencia</span><span id="qtMeta"></span></div>
-      <div class="rail" id="qtAll"></div>
-      <p class="rail-hint" id="qtHint">Shopify Medellín es casa más tienda. La tienda se calcula como Medellín menos lo que hay en la casa</p>
-      <div class="need-sheet" id="qtSheet"><div class="bg" data-qt-close></div><div class="pn" id="qtSheetBody"></div></div>
+    <div class="inv-tools" data-panel="iv:tienda" data-panel-also="iv:bodega">
+      <input type="search" id="ivSearch" placeholder="Buscar un producto…" autocomplete="off">
+      <div class="iv-pills"><button class="pill on" data-iv-f="todas">Todo</button><button class="pill" data-iv-f="JEANS">Jeans</button><button class="pill" data-iv-f="TOPS">Tops</button><button class="pill" data-iv-f="TANK TOPS">Tank tops</button><button class="pill" data-iv-f="MAI PETIT">Mai Petit</button>
+      <button class="pill" id="ivCeros">Ver en cero</button></div>
     </div>
-    <div data-panel="bd:casa" hidden>
-      <div class="rail" id="bdList"><div class="empty-state">Cargando…</div></div>
-      <p class="rail-hint">Shopify solo conoce LUXUR Medellín, que es casa más tienda</p>
+    <div data-panel="iv:tienda"><div id="ivTienda"><div class="fa-empty">Cargando…</div></div></div>
+    <div data-panel="iv:bodega" hidden><div id="ivBodega"></div></div>
+    <div data-panel="iv:subir" hidden><div id="ivSubir"></div><div class="iv-bar" id="ivSubBar" hidden></div></div>
+    <div data-panel="iv:revisar" hidden><div id="ivRevisar"></div></div>
+    <div data-panel="iv:shopify" hidden><div id="ivShop"></div></div>
+    <div data-panel="iv:movs" hidden><div id="ivMovs"></div></div>
+    <datalist id="ivProdList"></datalist>
+    <div class="need-sheet" id="ivSheet"><div class="bg" data-iv-close></div><div class="pn" id="ivSheetBody"></div></div>
+  </section>
+
+  <!-- TIENDA · caja, transferencias, saldos y pendientes (assets/caja.js) -->
+  <section id="hubTienda" class="hub-section" hidden>
+    <button class="hub-back" data-hub-back>Inicio</button>
+    <div class="sec-hero light" id="cjHero"><div class="k">Tienda Medellín</div><p class="say">Cargando…</p></div>
+    <div class="sub-tabs" data-tabs="cj">
+      <button class="on" data-tab="pendientes">Pendientes</button>
+      <button data-tab="saldos">Saldos</button>
+      <button data-tab="caja" data-perm="caja">Caja</button>
+      <button data-tab="pagos" data-perm="caja">Transferencias</button>
     </div>
-    <div data-panel="bd:historial" hidden>
-      <div class="rail" id="bdHist"></div>
-    </div>
+    <div data-panel="cj:pendientes"><div id="cjPend"></div></div>
+    <div data-panel="cj:saldos" hidden><div id="cjSaldos"></div></div>
+    <div data-panel="cj:caja" hidden><div id="cjCaja"></div></div>
+    <div data-panel="cj:pagos" hidden><div id="cjPagos"></div></div>
   </section>
 
   <!-- ENVÍOS · logística: novedades, demorados, sin despachar -->
@@ -383,6 +400,7 @@
   <button class="ht-tab active" data-ht="home"><span class="vt-ico">🏠</span><span class="vt-lbl">Inicio</span></button>
   <button class="ht-tab" data-ht="marketing"><span class="vt-ico">📅</span><span class="vt-lbl">Marketing</span></button>
   <button class="ht-tab" data-ht="produccion"><span class="vt-ico">🚚</span><span class="vt-lbl">Producción</span></button>
+  <button class="ht-tab" data-ht="bodega"><span class="vt-ico">👖</span><span class="vt-lbl">Inventario</span></button>
   <button class="ht-tab" data-ht="envios"><span class="vt-ico">📦</span><span class="vt-lbl">Envíos</span></button>
   <button class="ht-tab" data-ht="fashionalytics"><span class="vt-ico">📊</span><span class="vt-lbl">Analytics</span></button>
 </nav>
@@ -390,28 +408,6 @@
 <footer class="footer">
   LUXUR Content Operations
 </footer>
-
-<!-- BODEGA · recibir o trasladar -->
-<div class="modal-backdrop" id="bdModal">
-  <div class="modal">
-    <div class="modal-meta" id="bdModalMeta">Bodega Casa</div>
-    <h3 id="bdModalTitle">Recibir lote</h3>
-    <p id="bdModalHelp">Llega producción a la casa. Se suma en la casa y, si quieres, también en Shopify Medellín.</p>
-    <label>Producto</label>
-    <input list="catalogList" id="bdProduct" placeholder="Busca en el catálogo…" autocomplete="off">
-    <div class="bd-stock" id="bdStockHint"></div>
-    <label>Unidades por talla</label>
-    <div class="bd-sizes" id="bdSizes"><span class="brief-empty">Elige un producto</span></div>
-    <label id="bdBatchLabel">Lote (opcional)</label>
-    <input type="text" id="bdBatch" placeholder="ej: Createxa OC 12">
-    <label id="bdSyncLabel" class="bd-check"><input type="checkbox" id="bdSync" checked> Sumar también en Shopify Medellín</label>
-    <div class="modal-error" id="bdError"></div>
-    <div class="modal-actions">
-      <button class="modal-btn" data-close-modal="bdModal">Cancelar</button>
-      <button class="modal-btn primary" id="bdSave">Guardar</button>
-    </div>
-  </div>
-</div>
 
 <!-- NEW WEEK MODAL -->
 <div class="modal-backdrop" id="newWeekModal">
@@ -727,6 +723,7 @@ import { loadLaunches, openLaunchSheet, openLaunchForProduct } from "./assets/la
 import { HUB_SECTIONS, showHubSection } from "./assets/nav.js";
 import { loadPipeline, renderPipeline, loadSuppliers, openEntryModal, openBatchModal, DEFAULT_COST_COP, selectSupplier } from "./assets/produccion.js";
 import { loadBodega } from "./assets/bodega.js";
+import { loadCaja } from "./assets/caja.js";
 import { loadSupplies, renderSupplies, garraItems } from "./assets/insumos.js";
 import { loadShipments, shipmentIssue, getShipments, onShipmentsChanged } from "./assets/envios.js";
 
@@ -1607,11 +1604,12 @@ async function enterApp(){
     loadAvisame().catch(e => { console.error('loadAvisame failed:', e); }),
     loadShipments().catch(e => { console.error('loadShipments failed:', e); }),
     loadBodega().catch(e => { console.error('loadBodega failed:', e); }),
+    loadCaja().catch(e => { console.error('loadCaja failed:', e); }),
   ]);
   // Con catálogo + app.pipeline cargados, refrescá las alertas del brief
   try { renderBriefAlerts(); } catch(_) {}
   // Si la URL pide una sección específica (#marketing | #produccion | #fashionalytics) la abrimos
-  if (['marketing','produccion','fashionalytics','envios','bodega'].includes(location.hash.slice(1))){
+  if (['marketing','produccion','fashionalytics','envios','bodega','tienda'].includes(location.hash.slice(1))){
     showHubSection(location.hash.slice(1));
   }
 }
@@ -1625,7 +1623,7 @@ function wireSubTabs(){
     bar.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
       const t = b.getAttribute('data-tab');
       bar.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
-      document.querySelectorAll(`[data-panel^="${ns}:"]`).forEach(pn => { pn.hidden = pn.getAttribute('data-panel') !== `${ns}:${t}`; });
+      document.querySelectorAll(`[data-panel^="${ns}:"]`).forEach(pn => { pn.hidden = ![pn.getAttribute('data-panel'), pn.getAttribute('data-panel-also')].includes(`${ns}:${t}`); });
     }));
   });
 }

@@ -1,12 +1,12 @@
 // LUXUR Ops · nav.js
-// Navegación del hub: una sección a la vez (Inicio, Marketing, Producción, Analytics, Bodega, Envíos),
+// Navegación del hub: una sección a la vez (Inicio, Marketing, Producción, Inventario, Tienda, Envíos, Analytics),
 // con slide-in tipo iOS, el hash en la URL y el botón atrás. showHubSection(name) es la única puerta.
 
 // === HUB NAVEGACIÓN tipo iOS · slide-in desde la derecha ===
-export const HUB_SECTIONS = { bodega: 'hubBodega', envios: 'hubEnvios', marketing: 'hubMarketing', produccion: 'hubProduccion', fashionalytics: 'hubFashionalytics' };
+export const HUB_SECTIONS = { bodega: 'hubBodega', tienda: 'hubTienda', envios: 'hubEnvios', marketing: 'hubMarketing', produccion: 'hubProduccion', fashionalytics: 'hubFashionalytics' };
 export function showHubSection(name){
   // Sync del tab bar
-  const activeTab = (name && HUB_SECTIONS[name]) ? name : 'home';
+  const activeTab = name === 'tienda' ? 'bodega' : (name && HUB_SECTIONS[name]) ? name : 'home';
   document.querySelectorAll('.ht-tab').forEach(t => t.classList.toggle('active', t.getAttribute('data-ht') === activeTab));
   // Cerrar todas
   Object.values(HUB_SECTIONS).forEach(id => {
