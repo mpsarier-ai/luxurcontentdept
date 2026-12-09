@@ -9,9 +9,11 @@ está desactualizado o este archivo lo está: arreglar uno de los dos en el mism
 
 ## Cómo está hecho
 
-- **Front**: HTML + CSS + JavaScript sin framework ni build. Un módulo por página. `index.html`
-  es el hub (Inicio, Marketing, Producción, Analytics, Bodega, Envíos); las demás páginas son
-  independientes y comparten solo tokens y convenciones (ver `DESIGN-SYSTEM.md`).
+- **Front**: HTML + CSS + JavaScript sin framework ni build, con módulos ES. `index.html` es el
+  hub (Inicio, Marketing, Producción, Analytics, Bodega, Envíos): trae el HTML, el Inicio, el login
+  y los calendarios; cada sección vive en `assets/<seccion>.js` y todas comparten `assets/core.js`
+  (cliente de Supabase, formatos, equipo y permisos, y el estado común `app`: user, catalog,
+  pipeline, batches, suppliers). Las demás páginas son independientes (ver `DESIGN-SYSTEM.md`).
 - **Datos**: Supabase, proyecto `nrpgtlcdvtesjbxpkxha`. Postgres con RLS, vistas como fuente de
   verdad, pg_cron + pg_net para los refrescos, edge functions en Deno. Esquema en `docs/SCHEMA.md`.
 - **Fuentes externas**: Shopify Admin API (tienda `luxurunited.myshopify.com`, COP sin decimales),
@@ -21,7 +23,9 @@ está desactualizado o este archivo lo está: arreglar uno de los dos en el mism
   mezclar con el check en verde. Ver `docs/DECISIONS.md`.
 
 ```
-index.html              hub: Inicio · Marketing · Producción · Analytics · Bodega · Envíos
+index.html              hub: HTML, Inicio, login, calendarios (≈120 KB)
+assets/                 index.css · core.js · nav.js · produccion · insumos · plan-compra · bodega
+                        envios · fashionalytics · analytics · tienda-stats · trimestre · lanzamientos
 calendars/calendar.html semana de contenido (día/semana, piezas, aprobación)
 bodega.html             bodega en 3D: casa ↔ tienda, traslados y recepción
 coleccion.html          Atelier: referencias y órdenes de colección (permiso 'collection')
@@ -41,7 +45,8 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
    `supply_stock` / `supply_balance`; cómo va una semana = `calendar_week_stats`; si los datos
    están frescos = `sync_health`. El front no recalcula lo que una vista ya dice.
 2. **Permisos como datos.** Todo sale de `team_members` (`role`, `can_approve`, `perms`,
-   `aliases`, `active`). En el front solo existen `ME`, `TEAM`, `canonicalEmail()` y `hasPerm()`.
+   `aliases`, `active`). En el front solo existen `team.me`, `team.list`, `canonicalEmail()` y
+   `hasPerm()` (en `core.js`).
    Prohibido escribir correos en el código. Dar acceso = una fila; quitarlo = `active = false`.
 3. **Lo que escribe datos de sistema corre como service role.** Los `rpc_update_*` /
    `rpc_upsert_*` no son ejecutables por `anon` ni `authenticated`. La app escribe solo en tablas
@@ -64,7 +69,7 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
    EXECUTE para PUBLIC y revocar solo a `anon` no cambia nada.
 9. **Las consultoras externas no deben ver Fashionalytics ni FOLD.** Cuidado con capturas,
    enlaces y lo que se comparte en reuniones.
-10. **Prueba de humo antes de publicar.** `npm test` abre cada página con Supabase simulado y
+10. **Prueba de humo antes de publicar.** `npm test` abre cada página y sección con Supabase simulado y
     falla con cualquier error de JavaScript. Si se agrega una página, se agrega a `tests/smoke.mjs`.
 
 ## Datos vivos y refrescos (pg_cron → `sync_call` → edge function → `sync_runs`)
@@ -96,7 +101,9 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
 
 ## Qué sigue (estructural)
 
-- Partir `index.html` (≈500 KB, un módulo) en CSS compartido, `core.js` y un módulo por sección.
-  Hacerlo con la prueba de humo como red; ver el plan en `docs/DECISIONS.md`.
+- Terminar de partir `index.html`: falta sacar el Inicio (brief, aprobaciones, avísame, pagos) y
+  los calendarios a módulos, y que `bodega.html`/`calendar.html` usen `core.js` y `index.css`.
+- Decidir si vuelve la vista de calendario de lanzamientos (`lcGrid`/`paList`, hoy sin HTML) o se
+  borra ese código de `lanzamientos.js`.
 - Mover lo que no es LUXUR Ops (portal, pc, ruleta, sellos, cartas, wallet) a esquemas propios.
 - Borrar `allowed_emails` y las funciones `portal_*` sin dueño cuando haya ventana con confirmación.

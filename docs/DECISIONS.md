@@ -99,26 +99,25 @@ proyecto aparte.
 **Descartado por ahora.** Un proyecto por cosa: multiplica llaves, URLs y costos para seis
 personas.
 
-## 2026-12 · Partir el monolito `index.html` (plan, aún no ejecutado)
+## 2026-12 · Partir el monolito `index.html`
 
-**Estado.** `index.html` pesa ~500 KB con un solo módulo de ~7.700 líneas. Funciona, pero cada
-cambio arriesga otra sección y el navegador descarga todo para ver una pestaña.
+**Decisión.** `index.html` pasó de 508 KB con un módulo de ~7.700 líneas a ~120 KB. Salieron:
+`assets/index.css` (estilos), `assets/core.js` (Supabase con gancho de pruebas, formatos,
+equipo/permisos y el estado común `app`), `nav.js`, y un módulo por sección con su propio estado:
+`produccion`, `insumos`, `plan-compra`, `bodega`, `envios`, `fashionalytics`, `analytics`,
+`tienda-stats`, `trimestre`, `lanzamientos`. Lo que una sección necesita de otra se importa
+explícito; los avisos entre secciones van por suscripción (`onShipmentsChanged`,
+`onCatalogLoaded`), no por llamadas a funciones globales.
 
-**Plan.**
-1. `assets/luxur.css`: tokens, tipografía y los componentes compartidos (hero, rieles, tarjetas,
-   hojas, píldoras). Las páginas sueltas (`bodega.html`, `coleccion.html`, `supplier.html`,
-   `calendar.html`) lo importan y dejan de copiar CSS.
-2. `assets/core.js`: cliente de Supabase (con el gancho `__mockSupabase`), sesión, `TEAM`/`ME`,
-   `canonicalEmail`, `hasPerm`, `escapeHtml`, formato COP/fechas, `wireSubTabs`, la hoja genérica.
-3. Un módulo por sección (`inicio.js`, `marketing.js`, `produccion.js`, `insumos.js`,
-   `analytics.js`, `bodega.js`, `envios.js`) con estado explícito exportado, no variables
-   globales compartidas a ciegas. `index.html` queda como cascarón que importa `core.js` y
-   carga cada sección cuando se abre.
-4. Una sección por commit, con `npm test` en verde entre cada una. Primero Envíos (la más
-   aislada), último Inicio (el que lee de todas).
+**Cómo se hizo.** Una sección por commit, siete tajadas, con `npm test` en verde entre cada una y
+chequeos que exigen que cada sección pinte sus tarjetas, no solo que cargue.
 
-**Por qué no ya.** Hacerlo sin la prueba de humo era a ciegas. Ahora existe; va primero
-Envíos.
+**Falta.** Inicio (brief, aprobaciones, avísame, pagos, hero), calendarios y login siguen en
+`index.html`. `bodega.html` y `calendar.html` todavía duplican cliente y CSS en vez de usar
+`core.js` e `index.css`.
+
+**Hallazgo.** La grilla del calendario de lanzamientos y la lista de pauta (`lcGrid`, `lcList`,
+`paList`) no existen en el HTML desde Q4; su código sigue en `lanzamientos.js` sin pintar nada.
 
 ## 2026-10 · Sistema Q4 «Trimestre dorado»
 
