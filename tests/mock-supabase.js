@@ -44,7 +44,11 @@
     ],
     launches: [], launch_ads: [], launch_tasks: [], plan_actions: [],
     avisame_requests: [], product_intent: [], store_funnel_daily: [], store_searches: [],
-    sales_channel_daily: [], budget_daily: [], pos_daily: [], online_daily: [],
+    sales_channel_daily: [{ day: iso(today), channel: 'tienda', orders: 3, net: 600000, units: 3, updated_at: new Date().toISOString() }],
+    budget_daily: [{ day: iso(today), channel: 'tienda', amount: 800000, event: null, mult: 1, source: 'model' }],
+    pos_daily: [{ day: iso(today), orders: 3, gross: 657000, units: 3, updated_at: new Date().toISOString() }],
+    online_daily: [{ day: iso(today), orders: 2, gross: 438000, units: 2, sessions: 120, updated_at: new Date().toISOString() }],
+    store_daily: [{ day: iso(today), visitors: 25, updated_at: new Date().toISOString() }], store_events: [], store_settings: [{ id: 1, store_name: 'LUXUR', counter_token: 't', aforo_code: 'x' }],
     sync_health: [{ job: 'refresh-shopify-30min', label: 'Shopify', every_minutes: 30, last_ok_at: new Date().toISOString(), last_run_at: new Date().toISOString(), data_at: new Date().toISOString(), stale: false, ok: true }],
     push_tokens: [], calendar_comments: [], collection_refs: [], collection_orders: [],
   };

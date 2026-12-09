@@ -24,6 +24,7 @@ const PAGES = [
   { url: '/index.html', name: 'Inicio (hub)', ready: () => document.getElementById('hubGreeting')?.textContent.trim().length > 0 && !document.getElementById('loginOverlay')?.classList.contains('show') },
   { url: '/index.html#marketing', name: 'Marketing', ready: () => !!document.querySelector('#marketing, [data-section="marketing"], .sec-hero') },
   { url: '/index.html#produccion', name: 'Producción', ready: () => !document.getElementById('hubProduccion')?.hidden && (document.getElementById('inHero')?.textContent || '').trim().length > 0 && document.querySelectorAll('#inItems .inc').length > 0 },
+  { url: '/index.html#fashionalytics', name: 'Analytics', ready: () => !document.getElementById('hubFashionalytics')?.hidden && (document.getElementById('anHero')?.textContent || '').trim().length > 0 && !!document.getElementById('stKpis') },
   { url: '/index.html#bodega', name: 'Bodega', ready: () => !document.getElementById('hubBodega')?.hidden && document.querySelectorAll('#qtAll .qtc, #qtLow .qtc').length > 0 && (document.getElementById('bdHero')?.textContent || '').trim().length > 0 },
   { url: '/index.html#envios', name: 'Envíos', ready: () => !document.getElementById('hubEnvios')?.hidden && (document.getElementById('envHero')?.textContent || '').trim().length > 0 && document.querySelectorAll('#envList .shp').length > 0 },
   { url: '/calendars/calendar.html?id=semana-test', name: 'Calendario semanal', ready: () => /Semana/.test(document.getElementById('heroK')?.textContent || '') },
