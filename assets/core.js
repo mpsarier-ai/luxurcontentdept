@@ -36,6 +36,13 @@ export function findCatalogPhoto(name, gid){
   return (m && m.image) || null;
 }
 
+// Días desde que el producto se creó en Shopify (hora Bogotá); 999 si no se sabe
+export function daysSinceCreated(p){
+  const t = Date.parse(p.createdAt || '');
+  if (isNaN(t)) return 999;
+  return Math.max(0, Math.floor((Date.now() - 5 * 3600_000 - t) / 86400_000));
+}
+
 export function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // "2026-12-09" → "9 Dic"
 export function rtFmtD(iso){
