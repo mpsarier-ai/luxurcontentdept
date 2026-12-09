@@ -18,6 +18,8 @@ export const app = {
   user: null,     // sesión de Supabase Auth (auth.user)
   catalog: [],    // shopify_catalog.products: stock por talla, ventas, foto
   suppliers: [],  // proveedores (tabla suppliers), los carga Producción
+  pipeline: [],   // product_pipeline (todas las filas), lo carga Producción
+  batches: [],    // production_batches, lo carga Producción
 };
 export const FA_SIZE_ORDER = ['XS','S','M','L','XL','XXL','XXXL'];
 export function sizeOrderIndex(s){

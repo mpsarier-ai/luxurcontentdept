@@ -1,0 +1,504 @@
+// LUXUR Ops · fashionalytics.js
+// Analytics · Jeans (Fashionalytics): el semáforo de cada jean con ventana de 30 días y lead time
+// de 4 semanas (faAnalyze), categorías r1/r2/r3/sold/broken/push/sano/sobre/liquidar, la lista con
+// filtros y la insignia 'Restock/Lote activo' que cruza con app.pipeline y app.batches. Carga el
+// catálogo (app.catalog) y avisa con onCatalogLoaded. Los botones Restock/Lote los atiende Producción.
+import { app, supabase, escapeHtml, shortNameFa, fmtMoneyShort, sizeOrderIndex } from './core.js';
+
+export async function loadProductStatus(){
+  const { data } = await supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle();
+  app.catalog = (data && Array.isArray(data.products)) ? data.products : [];
+  const dl = document.getElementById('catalogList');
+  if (dl) dl.innerHTML = app.catalog.map(p => `<option value="${escapeHtml(p.title)}">`).join('');
+  renderProductStatus();
+  // El KPI "Stock actual" de Producción lee el catálogo: se le avisa por si pintó antes
+  catalogListeners.forEach(fn => { try { fn(); } catch(e){ console.warn('catalog listener', e); } });
+}
+
+function fmtK(n){ return n >= 1000000 ? `$${(n/1000000).toFixed(1)}M` : `$${Math.round(n/1000)}K`; }
+
+// === FASHIONALYTICS · spec Paulina (ventana 30d, lead time 4 semanas) ===
+// Métricas por producto y por variante (talla), con cálculo de venta perdida.
+// Fuentes:
+//   - units30d: ShopifyQL net_items_sold nativo si disponible, fallback a órdenes
+//   - units90d: ShopifyQL nativo si disponible, sino null (no se infiere)
+//   - daysSincePublished: del fetchCatalog
+//   - sizes[*].units30d: ShopifyQL per-variant nativo si disponible
+// Sell-through: aproximación (ShopifyQL no expone starting_inventory_units públicamente)
+//   ST ≈ units30d / max(1, units30d + stock_pos)  — capeado a 100%
+//   broken_inv si stock_actual + units30d <= 0 (oversold roto)
+
+const FA_SIZE_GENERIC = /^(default title|talla [úu]nica|[úu]nica|única|única talla)$/i;
+
+function sizeIsGeneric(s){ return FA_SIZE_GENERIC.test((s || '').trim()); }
+
+export function faAnalyze(p){
+  const stockReal = p.total || 0;       // puede ser negativo
+  const stockPos = Math.max(0, stockReal);
+  const age = p.daysSincePublished ?? 999;
+  const isNew = age < 14;
+
+  // Rolling 30d — preferir nativo
+  const u30Native = p.units30d_native ?? null;
+  const u30Manual = p.units30d_manual ?? p.units30d ?? p.units7d ?? p.orders7d ?? 0;
+  let u30 = u30Native ?? u30Manual;
+  // Si refresh viejo (sin fields nuevos), aproximar desde orders
+  let approx = (u30Native === null || u30Native === undefined);
+  if (!u30 && (p.orders7d || 0) > 0) {
+    u30 = Math.round((p.orders7d || 0) * 4.3);
+    approx = true;
+  }
+
+  // 90d — solo si nativo disponible (sino null, no inventamos)
+  const u90 = p.units90d_native ?? p.units90d ?? null;
+
+  // Sell-through (% mensual aproximado)
+  // Inventario roto: stock_actual + sold <= 0 (oversold quedó negativo después de las ventas)
+  const startApprox = stockReal + u30;            // aproximación de starting_inventory
+  const brokenInv = startApprox <= 0 && stockReal < 0;
+  let st = null;
+  if (!brokenInv) {
+    const denom = Math.max(1, u30 + stockPos);
+    st = Math.min(100, Math.round((u30 / denom) * 100));
+  }
+  // En productos nuevos (<14d), ST no es confiable
+  const stConfiable = !isNew && !brokenInv && (u30 + stockPos) > 0;
+
+  // Cobertura en meses
+  const cob = u30 > 0 ? stockPos / u30 : (stockPos > 0 ? 99 : 0);
+
+  // === Análisis por talla ===
+  const allSizes = Array.isArray(p.sizes) ? p.sizes : [];
+  const hasSizeCurve = allSizes.some(s => !sizeIsGeneric(s.size));
+  const sizes = hasSizeCurve ? allSizes.filter(s => !sizeIsGeneric(s.size)) : [];
+
+  // Sum sold por variante (para detectar quiebres + venta perdida)
+  let totalLostUnits = 0;
+  let totalLostMoney = 0;
+  const variants = sizes.map(s => {
+    const sold = s.units30d ?? 0;
+    const ending = s.available ?? 0;
+    const price = s.price ?? null;
+    // ST aprox por talla: sold / (sold + max(0, ending))
+    const denomV = Math.max(1, sold + Math.max(0, ending));
+    const stV = Math.min(100, Math.round((sold / denomV) * 100));
+    // Quiebre: ST >= 85% O ending <= 0
+    const broken = (sold + Math.max(0, ending)) > 0 && (stV >= 85 || ending <= 0);
+
+    // Venta perdida (spec sección 5)
+    // windowDays: si es nuevo, días desde lanzamiento; si no, 30
+    const windowDays = isNew ? Math.max(1, Math.min(age, 30)) : 30;
+    let lostUnits = 0;
+    if (sold > 0 && ending <= 0) {
+      // starting_inv aprox = sold (si ahora está en 0, todo se vendió)
+      // ó sold + ending si ending > 0 (no aplica aquí, ending<=0)
+      const startingApprox = sold;
+      // días con stock ≈ (starting / sold) * windowDays, capeado a windowDays
+      const daysWithStock = Math.min(windowDays, Math.max(1, (startingApprox / sold) * windowDays));
+      const daysOut = Math.max(0, windowDays - daysWithStock);
+      const vDaily = sold / daysWithStock;
+      lostUnits = vDaily * daysOut;
+      // Cap de cordura: no más de 2x lo vendido
+      lostUnits = Math.min(lostUnits, sold * 2);
+      lostUnits = Math.max(0, Math.round(lostUnits));
+    }
+    const lostMoney = price ? lostUnits * price : 0;
+    totalLostUnits += lostUnits;
+    totalLostMoney += lostMoney;
+    return { size: s.size, sold, ending, price, stV, broken, lostUnits, lostMoney };
+  }).sort((a, b) => sizeOrderIndex(a.size) - sizeOrderIndex(b.size));
+
+  const brokenSizes = variants.filter(v => v.broken);
+  const hasSizeBreak = brokenSizes.length > 0;
+
+  // === Cascada de clasificación (spec sección 3) ===
+  // 0. Producto nuevo (<14d) NUNCA va a liquidar/dead
+  // 1. liquidar: rolling30 <= 1 AND u90 < 5 AND age >= 14
+  // 2. sold: stock <= 0
+  // 3. sobre: cob > 6m O (ST<15% con stock alto) Y maduro. Si nuevo + sobrestock → push
+  // 4. r1: ST >= 80%
+  // 5. r2: ST 60-79%
+  // 6. r3: ST 40-59% con quiebre de talla
+  // 7. push: nuevo con rolling bajo, O maduro sobrestock que vale empujar
+  // 8. sano: resto
+  let cat = 'sano';
+  let reason = '';
+
+  if (brokenInv) {
+    cat = 'broken';
+    reason = 'inventario roto · oversold doble contado, corregir';
+  } else if (!isNew && u30 <= 1 && (u90 ?? 999) < 5) {
+    cat = 'liquidar';
+    reason = `${age}d viejo · 0-1 venta 30d · <5 en 90d`;
+  } else if (stockReal <= 0) {
+    cat = 'sold';
+    reason = u30 > 0 ? `agotado · vendía ${u30}u/mes` : 'agotado';
+  } else if (cob > 6 || (st !== null && st < 15 && stockPos > 8)) {
+    if (isNew) {
+      cat = 'push';
+      reason = `nuevo (${age}d) con arranque lento · pauta + contenido`;
+    } else {
+      cat = 'sobre';
+      reason = cob > 99 ? 'sin ventas · stock alto' : `cobertura ${cob.toFixed(1)}m · ST ${st ?? '—'}%`;
+    }
+  } else if (isNew && u30 <= 3) {
+    cat = 'push';
+    reason = `nuevo (${age}d) · pauta para arrancar`;
+  } else if (stConfiable && st >= 80) {
+    cat = 'r1';
+    reason = hasSizeBreak
+      ? `ST ${st}% · quiebres en ${brokenSizes.map(v=>v.size).join('/')}`
+      : `ST ${st}% · agotándose rápido`;
+  } else if (stConfiable && st >= 60) {
+    cat = 'r2';
+    reason = `ST ${st}% · planear restock`;
+  } else if (stConfiable && st >= 40 && hasSizeBreak) {
+    cat = 'r3';
+    reason = `ST ${st}% · quiebre en ${brokenSizes.map(v=>v.size).join('/')}`;
+  } else {
+    cat = 'sano';
+    if (isNew) reason = `nuevo (${age}d) · rolling ${u30}u`;
+    else if (st !== null) reason = `ST ${st}% · cob ${cob.toFixed(1)}m`;
+    else reason = `rolling ${u30}u · cob ${cob.toFixed(1)}m`;
+  }
+
+  // Trend (señal complementaria, no clasifica)
+  const uPrev30 = p.unitsPrev30d ?? 0;
+  const uPrev7 = p.unitsPrev7d ?? p.ordersPrev7d ?? 0;
+  const u7 = p.units7d ?? p.orders7d ?? 0;
+  let trend30 = 0;
+  if (uPrev30 > 0) trend30 = ((u30/4.3 - uPrev30) / uPrev30) * 100; // normaliza a ventana 7d para comparar
+  let trend7 = 0;
+  if (uPrev7 > 0) trend7 = ((u7 - uPrev7) / uPrev7) * 100;
+
+  return {
+    cat, reason, st, cob, u30, u7, u90, age, isNew,
+    stock: stockPos, stockReal, brokenInv,
+    variants, hasSizeBreak, brokenSizes,
+    lostUnits: totalLostUnits, lostMoney: totalLostMoney,
+    trend30, trend7, approx, hasSizeCurve, stConfiable,
+  };
+}
+
+// Guards de "Restock urgente": evita el falso positivo cuando ST es alto pero
+// la demanda absoluta es baja, O cuando el producto recién empezó a vender (demoró en salir).
+// Se ejecuta DESPUÉS de calcular stats globales del catálogo.
+export function faRefineUrgency(a, medianU30){
+  // Piso de velocity absoluta: 40% de la mediana del catálogo, con mínimo de 5u/mes
+  const MIN_URGENT = Math.max(5, Math.round(medianU30 * 0.4));
+
+  // Promoción: AGOTADOS con buena velocidad → Restock urgente
+  // Cuando algo se agotó pero vendía bien, ES candidato a restock prioritario
+  // (no quedó "agotado y olvidado"). Saltamos los otros guards porque agotado
+  // por demanda ES la definición de urgente.
+  if (a.cat === 'sold' && a.u30 >= MIN_URGENT){
+    a.cat = 'r1';
+    a.reason = `agotado · vendía ${a.u30}u/mes · restock urgente`;
+    return;
+  }
+
+  if (a.cat !== 'r1') return;
+  // Acceleration ratio: velocidad de los últimos 7d vs promedio mensual (u30/4.3)
+  const weeklyAvg = a.u30 / 4.3;
+  const accelRatio = weeklyAvg > 0.2 ? (a.u7 || 0) / weeklyAvg : 0;
+
+  // Guard 1: demanda absoluta muy baja
+  if (a.u30 < MIN_URGENT){
+    a.cat = 'sano';
+    a.reason = `ST ${a.st}% pero solo ${a.u30}u/mes · demanda estructuralmente baja, no urgente`;
+    return;
+  }
+  // Guard 2: se está enfriando (vendía pero ya no)
+  if (accelRatio < 0.4 && (a.u7 || 0) <= 1){
+    a.cat = 'sano';
+    a.reason = `ST ${a.st}% pero demanda apagándose (${a.u7 || 0}u últimos 7d) · no urgente`;
+    return;
+  }
+  // Guard 3: recién arrancó (la mayoría de ventas son recientes — demoró en salir)
+  if (accelRatio > 2.5 && a.age > 21){
+    a.cat = 'r2';
+    a.reason = `ST ${a.st}% pero acelerando recién (${a.age}d en tienda) · incluir en curva próxima, no urgencia`;
+    return;
+  }
+  // Pasa los guards → urgente genuino; mantenemos cat y razón originales
+}
+
+function faTrendArrow(trend30, trend7){
+  const t = Math.abs(trend7) >= 20 ? trend7 : trend30;
+  if (t > 50) return '<span class="fa-trend up" title="acelerando fuerte">↑↑</span>';
+  if (t > 15) return '<span class="fa-trend up" title="acelerando">↑</span>';
+  if (t < -50) return '<span class="fa-trend down" title="cayendo fuerte">↓↓</span>';
+  if (t < -15) return '<span class="fa-trend down" title="cayendo">↓</span>';
+  return '';
+}
+
+const FA_CAT_LABEL = {
+  broken: 'Inv. roto',
+  sold: 'Agotado',
+  r1: 'Restock urgente',
+  r2: 'Restock medio',
+  r3: 'Restock ligero',
+  push: 'Marketing push',
+  sano: 'Sanos',
+  sobre: 'Sobrestock',
+  liquidar: 'Liquidar',
+};
+const FA_CAT_ORDER = ['r1','r2','r3','sold','broken','push','sano','sobre','liquidar'];
+let faActiveFilter = 'r1';
+
+
+
+export function renderProductStatus(){
+  const el = document.getElementById('prodStatus');
+  if (!el) return;
+  try {
+    _renderProductStatusInner();
+  } catch (err) {
+    console.error('renderProductStatus error:', err);
+    el.innerHTML = `<div class="fa-empty">Error renderizando dashboard: ${(err && err.message) || 'desconocido'}<br><small style="font-size:10px;color:var(--grey)">Marketing Dept y Producción siguen funcionando. Forzá refresh para reintentar.</small></div>`;
+  }
+}
+
+function _renderProductStatusInner(){
+  const el = document.getElementById('prodStatus');
+  const meta = document.getElementById('prodStatusMeta');
+  if (!el) return;
+  if (!app.catalog.length){ el.innerHTML = '<div class="fa-empty">Sin catálogo aún. Corre el refresh de Shopify.</div>'; return; }
+
+  // Solo JEANS activos
+  const isJean = t => /^JEAN[\s·\-]/i.test((t || '').trim());
+  const products = app.catalog.filter(p => isJean(p.title) && ((p.total ?? 0) !== 0 || (p.units30d_native ?? p.units30d ?? p.units7d ?? p.orders7d ?? 0) > 0));
+  const analyzed = products.map(p => ({ p, a: faAnalyze(p) }));
+  const anyApprox = analyzed.some(x => x.a.approx);
+  const hasNative = analyzed.some(x => x.p.units30d_native !== null && x.p.units30d_native !== undefined);
+
+  // Stats globales para calibrar el piso de "Restock urgente"
+  // Mediana del u30 entre productos que venden — usado como referencia de "velocidad normal"
+  const u30Values = analyzed.map(x => x.a.u30).filter(v => v > 0).sort((a,b) => a-b);
+  const medianU30 = u30Values.length ? u30Values[Math.floor(u30Values.length / 2)] : 5;
+
+  // Aplicar guards anti-falso-urgente: ST alto ≠ urgencia si demanda absoluta es baja
+  // o si el producto recién empezó a vender (demoró en salir, no escasez crónica)
+  analyzed.forEach(x => faRefineUrgency(x.a, medianU30));
+
+  // Conteos por categoría (después del refine)
+  const counts = {};
+  FA_CAT_ORDER.forEach(k => counts[k] = 0);
+  analyzed.forEach(x => { counts[x.a.cat] = (counts[x.a.cat] || 0) + 1; });
+
+  // KPI totals
+  const sold30 = analyzed.reduce((s,x) => s + (x.a.u30 || 0), 0);
+  const lostUnitsTotal = analyzed.reduce((s,x) => s + (x.a.lostUnits || 0), 0);
+  const lostMoneyTotal = analyzed.reduce((s,x) => s + (x.a.lostMoney || 0), 0);
+
+  // Top rolling 30d (10 productos)
+  const topRolling = analyzed
+    .filter(x => x.a.u30 > 0)
+    .sort((a,b) => b.a.u30 - a.a.u30)
+    .slice(0, 10);
+  const maxTop = Math.max(1, ...topRolling.map(x => x.a.u30));
+
+  // Mix de tallas dinámico (sum por talla / sum total) — sobre las ventas reales
+  const sizeMix = {};
+  let sizeMixTotal = 0;
+  analyzed.forEach(({a}) => {
+    a.variants.forEach(v => {
+      sizeMix[v.size] = (sizeMix[v.size] || 0) + v.sold;
+      sizeMixTotal += v.sold;
+    });
+  });
+  const sizeMixPct = {};
+  Object.keys(sizeMix).forEach(s => {
+    sizeMixPct[s] = sizeMixTotal > 0 ? Math.round((sizeMix[s] / sizeMixTotal) * 100) : 0;
+  });
+
+  if (meta) meta.textContent = `${analyzed.length} jeans · ${hasNative ? 'native Shopify' : 'aprox órdenes'}`;
+
+  // Filtros (solo categorías con productos)
+  const filterChips = [
+    { key: 'all', label: 'Todos', count: analyzed.length },
+    ...FA_CAT_ORDER.map(k => ({ key: k, label: FA_CAT_LABEL[k], count: counts[k] }))
+  ].filter(c => c.key === 'all' || c.count > 0);
+
+  // Si el filtro activo quedó vacío, vuelvo a 'all'
+  if (faActiveFilter !== 'all' && (counts[faActiveFilter] || 0) === 0) faActiveFilter = 'all';
+
+  // Cards filtradas + orden interno
+  const filtered = analyzed.filter(x => faActiveFilter === 'all' || x.a.cat === faActiveFilter);
+  filtered.sort((a,b) => {
+    // por venta perdida primero, luego por urgencia (menor cobertura)
+    if (b.a.lostUnits !== a.a.lostUnits) return b.a.lostUnits - a.a.lostUnits;
+    if (a.a.cat !== b.a.cat) return FA_CAT_ORDER.indexOf(a.a.cat) - FA_CAT_ORDER.indexOf(b.a.cat);
+    return a.a.cob - b.a.cob;
+  });
+
+  el.innerHTML = `
+    <div class="fa-kpis">
+      <div class="fa-kpi">
+        <div class="fa-kpi-label">Vendido 30d</div>
+        <div class="fa-kpi-num">${sold30}</div>
+        <div class="fa-kpi-sub">unidades · jeans activos</div>
+      </div>
+      <div class="fa-kpi lost">
+        <div class="fa-kpi-label">Venta perdida 30d</div>
+        <div class="fa-kpi-num">${lostUnitsTotal}</div>
+        <div class="fa-kpi-sub">${fmtMoneyShort(lostMoneyTotal)} · quiebres de talla</div>
+      </div>
+      <div class="fa-kpi urgente">
+        <div class="fa-kpi-label">Restock urgente</div>
+        <div class="fa-kpi-num">${counts.r1}</div>
+        <div class="fa-kpi-sub">ST ≥ 80% · agotándose</div>
+      </div>
+      <div class="fa-kpi push">
+        <div class="fa-kpi-label">Marketing push</div>
+        <div class="fa-kpi-num">${counts.push}</div>
+        <div class="fa-kpi-sub">pauta + contenido</div>
+      </div>
+    </div>
+
+    ${topRolling.length ? `<div class="fa-top">
+      <div class="fa-top-head"><span>Top Rolling 30d</span><span class="fa-top-sub">unidades · 30 días</span></div>
+      ${topRolling.map(x => `
+        <div class="fa-bar-row">
+          <div class="fa-bar-name">${escapeHtml(shortNameFa(x.p.title))}</div>
+          <div class="fa-bar-track"><div class="fa-bar-fill" style="width:${Math.round((x.a.u30/maxTop)*100)}%"></div></div>
+          <div class="fa-bar-val">${x.a.u30}</div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+
+    ${sizeMixTotal > 0 ? `<div class="fa-mix">
+      <div class="fa-top-head"><span>Mix de tallas · 30d</span><span class="fa-top-sub">% de ventas totales</span></div>
+      <div class="fa-mix-bars">
+        ${Object.keys(sizeMixPct).sort((a,b) => sizeOrderIndex(a) - sizeOrderIndex(b)).map(s => `
+          <div class="fa-mix-bar">
+            <div class="fa-mix-pct">${sizeMixPct[s]}%</div>
+            <div class="fa-mix-track"><div class="fa-mix-fill" style="height:${Math.max(4, sizeMixPct[s]*1.5)}px"></div></div>
+            <div class="fa-mix-label">${escapeHtml(s)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="fa-mix-note">Para un restock de N unidades, esta es tu curva real (no pareja).</div>
+    </div>` : ''}
+
+    <div class="fa-filters-head">Detalle por producto</div>
+    <div class="fa-filters">
+      ${filterChips.map(c => `<button class="fa-chip${c.key === faActiveFilter ? ' active' : ''}" data-fa-filter="${c.key}">${c.label} (${c.count})</button>`).join('')}
+    </div>
+
+    <div class="fa-grid">
+      ${filtered.length === 0 ? `<div class="fa-empty">No hay productos en "${FA_CAT_LABEL[faActiveFilter] || 'esta categoría'}"</div>` : filtered.map(({p,a}) => {
+        const stockClass = a.stockReal < 0 ? 'neg' : (a.stockReal === 0 ? 'zero' : '');
+        const cobShow = a.cob >= 99 ? '—' : (a.cob < 0.1 ? '<0.1m' : a.cob.toFixed(1) + 'm');
+        const stShow = a.st === null ? '—' : `${a.st}%`;
+        const newBadge = a.isNew ? `<span class="fa-new-badge" title="lanzado hace ${a.age} días">NUEVO ${a.age}d</span>` : '';
+        const sizesHtml = a.variants.length ? `
+          <div class="fa-sizes">
+            ${a.variants.map(v => `
+              <div class="fa-size-row ${v.broken ? 'broken' : (v.ending === 0 ? 'zero' : '')}" title="vendido 30d / stock actual">
+                <span class="fa-size-name">${escapeHtml(v.size)}</span>
+                <span class="fa-size-stock">${v.ending}</span>
+                <span class="fa-size-bar"><span style="width:${Math.min(100, v.stV)}%"></span></span>
+                <span class="fa-size-pct">${v.stV}%</span>
+              </div>
+            `).join('')}
+          </div>` : '';
+        const lostHtml = a.lostUnits > 0 ? `
+          <div class="fa-lost"><b>−${a.lostUnits}u</b> venta perdida${a.lostMoney ? ' · ' + fmtMoneyShort(a.lostMoney) : ''}</div>` : '';
+        return `<div class="fa-card ${a.cat}">
+          <div class="fa-card-head">
+            <span class="fa-cat">${FA_CAT_LABEL[a.cat]}</span>
+            ${newBadge}
+          </div>
+          <div class="fa-title">${escapeHtml(shortNameFa(p.title))} ${faTrendArrow(a.trend30, a.trend7)}</div>
+          <div class="fa-metrics">
+            <div class="fa-metric"><div class="fa-metric-label">Roll 30d</div><div class="fa-metric-val">${a.u30}</div></div>
+            <div class="fa-metric"><div class="fa-metric-label">Stock</div><div class="fa-metric-val ${stockClass}">${a.stockReal}</div></div>
+            <div class="fa-metric"><div class="fa-metric-label">Cob.</div><div class="fa-metric-val">${cobShow}</div></div>
+          </div>
+          <div class="fa-st-row"><span>sell-through 30d</span><span class="fa-st-pct">${stShow}</span></div>
+          <div class="fa-st-bar"><span style="width:${Math.min(100, a.st || 0)}%"></span></div>
+          ${lostHtml}
+          ${sizesHtml}
+          <div class="fa-reason">${escapeHtml(a.reason)}</div>
+          ${renderFaProdAction(p)}
+        </div>`;
+      }).join('')}
+    </div>
+
+    ${!hasNative ? `<div style="font-family:'Poppins',sans-serif;font-weight:600;font-size:9.5px;color:var(--grey);letter-spacing:.04em;margin-top:18px;text-align:center;line-height:1.6">
+      * Aproximado: usando órdenes como proxy de unidades.<br>
+      Redeploya refresh-shopify para usar ShopifyQL nativo (requiere Shopify Plus).
+    </div>` : ''}
+  `;
+}
+
+// Filter chip handler
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-fa-filter]');
+  if (!chip) return;
+  faActiveFilter = chip.getAttribute('data-fa-filter');
+  renderProductStatus();
+});
+
+// === Helpers para detectar restock/lote ya activo ===
+const PROD_STAGE_LABEL = {
+  pre: 'en Pre (muestra)', corte: 'en Corte', proceso: 'en Proceso', confeccion: 'en Confección',
+  lavanderia: 'en Lavandería', terminacion: 'en Terminación', entrega: '✓ entregado',
+};
+const PROD_NEXT_STAGE_LABEL = {
+  null: 'en Pre · muestra', undefined: 'en Pre · muestra',
+  pre: 'en Corte',
+  corte: 'en Confección', confeccion: 'en Proceso/Lavandería',
+  proceso: 'en Lavandería', lavanderia: 'en Terminación',
+  terminacion: 'en Entrega', entrega: '✓ entregado',
+};
+export function faFindActive(p){
+  if (!p) return null;
+  // 1) Standalone entry (matching gid o nombre exacto), restock pendiente
+  const standalone = app.pipeline.find(e =>
+    !e.batch_id &&
+    (e.product_gid === p.gid || (e.product_name && e.product_name.toLowerCase() === (p.title || '').toLowerCase())) &&
+    e.entry_type === 'restock' &&
+    e.status !== 'llego' && e.stage !== 'entrega'
+  );
+  if (standalone) return { kind: 'restock', entry: standalone };
+  // 2) Lote (matching nombre)
+  const batch = app.batches.find(b =>
+    b.name && b.name.toLowerCase() === (p.title || '').toLowerCase() &&
+    b.batch_stage !== 'entrega'
+  );
+  if (batch) return { kind: 'batch', batch };
+  return null;
+}
+function renderFaProdAction(p){
+  const active = faFindActive(p);
+  if (active){
+    let label, qty, stageLabel;
+    if (active.kind === 'batch'){
+      label = 'Lote activo';
+      qty = active.batch.total_quantity;
+      stageLabel = PROD_NEXT_STAGE_LABEL[active.batch.batch_stage];
+    } else {
+      label = 'Restock activo';
+      qty = active.entry.quantity;
+      stageLabel = PROD_NEXT_STAGE_LABEL[active.entry.stage];
+    }
+    const bits = [`<b>${label}</b>`];
+    if (qty) bits.push(`${qty}u`);
+    if (stageLabel) bits.push(stageLabel);
+    const jumpKind = active.kind === 'batch' ? 'batch' : 'entry';
+    const jumpId = active.kind === 'batch' ? active.batch.id : active.entry.id;
+    return `<div class="fa-active-badge" data-fa-jump-prod="1" data-fa-jump-kind="${jumpKind}" data-fa-jump-id="${jumpId}" title="Ir a Producción">✓ ${bits.join(' · ')}</div>`;
+  }
+  return `<div class="fa-actions">
+    <button class="fa-act-btn" data-fa-action="restock" data-fa-product-gid="${escapeHtml(p.gid || '')}">+ Restock</button>
+    <button class="fa-act-btn batch" data-fa-action="batch" data-fa-product-gid="${escapeHtml(p.gid || '')}">+ Lote</button>
+  </div>`;
+}
+
+// Click en badge "Restock activo" → ir a Producción con su desglose abierto
+
+// Producción vuelve a pintar su KPI de stock cuando llega el catálogo
+const catalogListeners = [];
+export function onCatalogLoaded(fn){ catalogListeners.push(fn); }

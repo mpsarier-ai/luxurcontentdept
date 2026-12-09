@@ -737,6 +737,10 @@
 <script type="module">
 import { app, supabase, SUPABASE_URL, FA_SIZE_ORDER, sizeOrderIndex, findCatalogPhoto, MONTH_ABBR, MONTH_SLUG, DOW_ABBR, escapeHtml, rtFmtD, shortNameFa, fmtMoneyShort, fmtCOP, team, loadTeam, canonicalEmail, hasPerm } from "./assets/core.js";
 import { loadStoreStats } from "./assets/tienda-stats.js";
+import { loadProductStatus, renderProductStatus, faAnalyze, faRefineUrgency, faFindActive, onCatalogLoaded } from "./assets/fashionalytics.js";
+import { renderChannels, renderSemaforo, smLoad, smSummary, smVal, smMill } from "./assets/analytics.js";
+import { TD, loadPac, renderTrimestre } from "./assets/trimestre.js";
+import { loadNeedPlan, renderNeed } from "./assets/plan-compra.js";
 import { loadBodega } from "./assets/bodega.js";
 import { loadSupplies, renderSupplies, garraItems } from "./assets/insumos.js";
 import { loadShipments, shipmentIssue, getShipments, onShipmentsChanged } from "./assets/envios.js";
@@ -1318,9 +1322,9 @@ let rotTab = 'slow';
 // Producción total sin filtro de proveedor: la cobertura es de toda la marca.
 function totalInProduction(){
   const vb = {}, sa = [];
-  (pipeline || []).forEach(e => { if (e.batch_id) (vb[e.batch_id] = vb[e.batch_id] || []).push(e); else sa.push(e); });
+  (app.pipeline || []).forEach(e => { if (e.batch_id) (vb[e.batch_id] = vb[e.batch_id] || []).push(e); else sa.push(e); });
   let n = 0;
-  (batches || []).forEach(b => {
+  (app.batches || []).forEach(b => {
     if (b.batch_stage === 'entrega') return;
     const vars = vb[b.id] || [];
     if (!vars.length){ n += b.total_quantity || 0; return; }
@@ -1495,7 +1499,7 @@ async function openLaunchForProduct(gid){
   openLaunchSheet(l.id);
 }
 
-// Alertas del brief · derivadas de app.catalog + pipeline + batches (globals ya cargados)
+// Alertas del brief · derivadas de app.catalog, app.pipeline y app.batches (ya cargados)
 function renderBriefAlerts(){
   renderBriefLaunches();
   const el = document.getElementById('briefAlerts');
@@ -1563,11 +1567,11 @@ function renderBriefAlerts(){
   // Producción: atrasados y llegadas de la semana, con la foto del catálogo
   const pending = e => !(e.stage === 'entrega' || e.status === 'llego');
   const photoOf = e => ({ image: findCatalogPhoto(e.product_name || e.name, e.product_gid) });
-  (pipeline||[]).filter(e => !e.batch_id && pending(e) && e.tentative_date && e.tentative_date < nowStr)
+  (app.pipeline||[]).filter(e => !e.batch_id && pending(e) && e.tentative_date && e.tentative_date < nowStr)
     .forEach(e => row(2, 'Atrasado', 'urgente', photoOf(e), `${e.product_name} atrasado`, `era para ${fmtD(e.tentative_date)}${e.quantity ? ' · '+e.quantity+'u' : ''}`, 'produccion'));
-  (pipeline||[]).filter(e => !e.batch_id && pending(e) && e.tentative_date && e.tentative_date >= nowStr && e.tentative_date <= in7)
+  (app.pipeline||[]).filter(e => !e.batch_id && pending(e) && e.tentative_date && e.tentative_date >= nowStr && e.tentative_date <= in7)
     .forEach(e => row(3, 'Llega', 'listo', photoOf(e), `Llega ${e.product_name}`, `${fmtD(e.tentative_date)}${e.quantity ? ' · '+e.quantity+'u' : ''}`, 'produccion'));
-  (batches||[]).filter(b => b.tentative_date && b.tentative_date >= nowStr && b.tentative_date <= in7)
+  (app.batches||[]).filter(b => b.tentative_date && b.tentative_date >= nowStr && b.tentative_date <= in7)
     .forEach(b => row(3, 'Llega', 'listo', photoOf(b), `Llega lote ${b.name}`, `${fmtD(b.tentative_date)}${b.total_quantity ? ' · '+b.total_quantity+'u' : ''}`, 'produccion'));
 
   rows.sort((x, y) => x.prio - y.prio);
@@ -1630,8 +1634,8 @@ function renderBriefPayments(){
   // Ítems pendientes de pago: {sid, qty, amount, date}
   const items = [];
   const variantsByBatch2 = {};
-  (pipeline||[]).forEach(e => { if (e.batch_id){ (variantsByBatch2[e.batch_id] = variantsByBatch2[e.batch_id] || []).push(e); } });
-  (batches||[]).forEach(b => {
+  (app.pipeline||[]).forEach(e => { if (e.batch_id){ (variantsByBatch2[e.batch_id] = variantsByBatch2[e.batch_id] || []).push(e); } });
+  (app.batches||[]).forEach(b => {
     const vars = variantsByBatch2[b.id] || [];
     const allDelivered = vars.length > 0 && vars.every(v => v.stage === 'entrega');
     if (allDelivered) return;
@@ -1640,7 +1644,7 @@ function renderBriefPayments(){
     if (!q || !b.supplier_id) return;
     items.push({ sid: b.supplier_id, qty: q, amount: q * unitCostFor({ unit_cost: b.unit_cost, product_name: b.name, supplier_id: b.supplier_id }), date: b.tentative_date || null });
   });
-  (pipeline||[]).forEach(e => {
+  (app.pipeline||[]).forEach(e => {
     if (e.batch_id) return;
     if (e.stage === 'entrega' || e.status === 'llego') return;
     if (yaEstaPago(e.supplier_id, e.stage)) return;
@@ -1741,6 +1745,7 @@ async function enterApp(){
   }
   // Cada loader es independiente — si uno falla, los otros NO se caen
   loadDailyBrief().catch(e => { console.error('brief failed:', e); });
+  onCatalogLoaded(() => { try { renderPipeline(); } catch(_) {} });
   onShipmentsChanged(() => { try { renderBriefAlerts(); } catch(_) {} });
   await Promise.allSettled([
     loadCalendars().catch(e => { console.error('loadCalendars failed:', e); }),
@@ -1756,7 +1761,7 @@ async function enterApp(){
     loadShipments().catch(e => { console.error('loadShipments failed:', e); }),
     loadBodega().catch(e => { console.error('loadBodega failed:', e); }),
   ]);
-  // Con catálogo + pipeline cargados, refrescá las alertas del brief
+  // Con catálogo + app.pipeline cargados, refrescá las alertas del brief
   try { renderBriefAlerts(); } catch(_) {}
   // Si la URL pide una sección específica (#marketing | #produccion | #fashionalytics) la abrimos
   if (['marketing','produccion','fashionalytics','envios','bodega'].includes(location.hash.slice(1))){
@@ -1808,500 +1813,8 @@ window.addEventListener('hashchange', () => {
   else showHubSection('home');
 });
 
-async function loadProductStatus(){
-  const { data } = await supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle();
-  app.catalog = (data && Array.isArray(data.products)) ? data.products : [];
-  const dl = document.getElementById('catalogList');
-  if (dl) dl.innerHTML = app.catalog.map(p => `<option value="${escapeHtml(p.title)}">`).join('');
-  renderProductStatus();
-  // El KPI "Stock actual" de Producción lee el catálogo — recalculá si el
-  // pipeline ya renderizó antes de que el catálogo llegara (race en init)
-  try { renderPipeline(); } catch(_) {}
-}
+// Analytics · Jeans (Fashionalytics): ver assets/fashionalytics.js
 
-function fmtK(n){ return n >= 1000000 ? `$${(n/1000000).toFixed(1)}M` : `$${Math.round(n/1000)}K`; }
-
-// === FASHIONALYTICS · spec Paulina (ventana 30d, lead time 4 semanas) ===
-// Métricas por producto y por variante (talla), con cálculo de venta perdida.
-// Fuentes:
-//   - units30d: ShopifyQL net_items_sold nativo si disponible, fallback a órdenes
-//   - units90d: ShopifyQL nativo si disponible, sino null (no se infiere)
-//   - daysSincePublished: del fetchCatalog
-//   - sizes[*].units30d: ShopifyQL per-variant nativo si disponible
-// Sell-through: aproximación (ShopifyQL no expone starting_inventory_units públicamente)
-//   ST ≈ units30d / max(1, units30d + stock_pos)  — capeado a 100%
-//   broken_inv si stock_actual + units30d <= 0 (oversold roto)
-
-const FA_SIZE_GENERIC = /^(default title|talla [úu]nica|[úu]nica|única|única talla)$/i;
-
-function sizeIsGeneric(s){ return FA_SIZE_GENERIC.test((s || '').trim()); }
-
-function faAnalyze(p){
-  const stockReal = p.total || 0;       // puede ser negativo
-  const stockPos = Math.max(0, stockReal);
-  const age = p.daysSincePublished ?? 999;
-  const isNew = age < 14;
-
-  // Rolling 30d — preferir nativo
-  const u30Native = p.units30d_native ?? null;
-  const u30Manual = p.units30d_manual ?? p.units30d ?? p.units7d ?? p.orders7d ?? 0;
-  let u30 = u30Native ?? u30Manual;
-  // Si refresh viejo (sin fields nuevos), aproximar desde orders
-  let approx = (u30Native === null || u30Native === undefined);
-  if (!u30 && (p.orders7d || 0) > 0) {
-    u30 = Math.round((p.orders7d || 0) * 4.3);
-    approx = true;
-  }
-
-  // 90d — solo si nativo disponible (sino null, no inventamos)
-  const u90 = p.units90d_native ?? p.units90d ?? null;
-
-  // Sell-through (% mensual aproximado)
-  // Inventario roto: stock_actual + sold <= 0 (oversold quedó negativo después de las ventas)
-  const startApprox = stockReal + u30;            // aproximación de starting_inventory
-  const brokenInv = startApprox <= 0 && stockReal < 0;
-  let st = null;
-  if (!brokenInv) {
-    const denom = Math.max(1, u30 + stockPos);
-    st = Math.min(100, Math.round((u30 / denom) * 100));
-  }
-  // En productos nuevos (<14d), ST no es confiable
-  const stConfiable = !isNew && !brokenInv && (u30 + stockPos) > 0;
-
-  // Cobertura en meses
-  const cob = u30 > 0 ? stockPos / u30 : (stockPos > 0 ? 99 : 0);
-
-  // === Análisis por talla ===
-  const allSizes = Array.isArray(p.sizes) ? p.sizes : [];
-  const hasSizeCurve = allSizes.some(s => !sizeIsGeneric(s.size));
-  const sizes = hasSizeCurve ? allSizes.filter(s => !sizeIsGeneric(s.size)) : [];
-
-  // Sum sold por variante (para detectar quiebres + venta perdida)
-  let totalLostUnits = 0;
-  let totalLostMoney = 0;
-  const variants = sizes.map(s => {
-    const sold = s.units30d ?? 0;
-    const ending = s.available ?? 0;
-    const price = s.price ?? null;
-    // ST aprox por talla: sold / (sold + max(0, ending))
-    const denomV = Math.max(1, sold + Math.max(0, ending));
-    const stV = Math.min(100, Math.round((sold / denomV) * 100));
-    // Quiebre: ST >= 85% O ending <= 0
-    const broken = (sold + Math.max(0, ending)) > 0 && (stV >= 85 || ending <= 0);
-
-    // Venta perdida (spec sección 5)
-    // windowDays: si es nuevo, días desde lanzamiento; si no, 30
-    const windowDays = isNew ? Math.max(1, Math.min(age, 30)) : 30;
-    let lostUnits = 0;
-    if (sold > 0 && ending <= 0) {
-      // starting_inv aprox = sold (si ahora está en 0, todo se vendió)
-      // ó sold + ending si ending > 0 (no aplica aquí, ending<=0)
-      const startingApprox = sold;
-      // días con stock ≈ (starting / sold) * windowDays, capeado a windowDays
-      const daysWithStock = Math.min(windowDays, Math.max(1, (startingApprox / sold) * windowDays));
-      const daysOut = Math.max(0, windowDays - daysWithStock);
-      const vDaily = sold / daysWithStock;
-      lostUnits = vDaily * daysOut;
-      // Cap de cordura: no más de 2x lo vendido
-      lostUnits = Math.min(lostUnits, sold * 2);
-      lostUnits = Math.max(0, Math.round(lostUnits));
-    }
-    const lostMoney = price ? lostUnits * price : 0;
-    totalLostUnits += lostUnits;
-    totalLostMoney += lostMoney;
-    return { size: s.size, sold, ending, price, stV, broken, lostUnits, lostMoney };
-  }).sort((a, b) => sizeOrderIndex(a.size) - sizeOrderIndex(b.size));
-
-  const brokenSizes = variants.filter(v => v.broken);
-  const hasSizeBreak = brokenSizes.length > 0;
-
-  // === Cascada de clasificación (spec sección 3) ===
-  // 0. Producto nuevo (<14d) NUNCA va a liquidar/dead
-  // 1. liquidar: rolling30 <= 1 AND u90 < 5 AND age >= 14
-  // 2. sold: stock <= 0
-  // 3. sobre: cob > 6m O (ST<15% con stock alto) Y maduro. Si nuevo + sobrestock → push
-  // 4. r1: ST >= 80%
-  // 5. r2: ST 60-79%
-  // 6. r3: ST 40-59% con quiebre de talla
-  // 7. push: nuevo con rolling bajo, O maduro sobrestock que vale empujar
-  // 8. sano: resto
-  let cat = 'sano';
-  let reason = '';
-
-  if (brokenInv) {
-    cat = 'broken';
-    reason = 'inventario roto · oversold doble contado, corregir';
-  } else if (!isNew && u30 <= 1 && (u90 ?? 999) < 5) {
-    cat = 'liquidar';
-    reason = `${age}d viejo · 0-1 venta 30d · <5 en 90d`;
-  } else if (stockReal <= 0) {
-    cat = 'sold';
-    reason = u30 > 0 ? `agotado · vendía ${u30}u/mes` : 'agotado';
-  } else if (cob > 6 || (st !== null && st < 15 && stockPos > 8)) {
-    if (isNew) {
-      cat = 'push';
-      reason = `nuevo (${age}d) con arranque lento · pauta + contenido`;
-    } else {
-      cat = 'sobre';
-      reason = cob > 99 ? 'sin ventas · stock alto' : `cobertura ${cob.toFixed(1)}m · ST ${st ?? '—'}%`;
-    }
-  } else if (isNew && u30 <= 3) {
-    cat = 'push';
-    reason = `nuevo (${age}d) · pauta para arrancar`;
-  } else if (stConfiable && st >= 80) {
-    cat = 'r1';
-    reason = hasSizeBreak
-      ? `ST ${st}% · quiebres en ${brokenSizes.map(v=>v.size).join('/')}`
-      : `ST ${st}% · agotándose rápido`;
-  } else if (stConfiable && st >= 60) {
-    cat = 'r2';
-    reason = `ST ${st}% · planear restock`;
-  } else if (stConfiable && st >= 40 && hasSizeBreak) {
-    cat = 'r3';
-    reason = `ST ${st}% · quiebre en ${brokenSizes.map(v=>v.size).join('/')}`;
-  } else {
-    cat = 'sano';
-    if (isNew) reason = `nuevo (${age}d) · rolling ${u30}u`;
-    else if (st !== null) reason = `ST ${st}% · cob ${cob.toFixed(1)}m`;
-    else reason = `rolling ${u30}u · cob ${cob.toFixed(1)}m`;
-  }
-
-  // Trend (señal complementaria, no clasifica)
-  const uPrev30 = p.unitsPrev30d ?? 0;
-  const uPrev7 = p.unitsPrev7d ?? p.ordersPrev7d ?? 0;
-  const u7 = p.units7d ?? p.orders7d ?? 0;
-  let trend30 = 0;
-  if (uPrev30 > 0) trend30 = ((u30/4.3 - uPrev30) / uPrev30) * 100; // normaliza a ventana 7d para comparar
-  let trend7 = 0;
-  if (uPrev7 > 0) trend7 = ((u7 - uPrev7) / uPrev7) * 100;
-
-  return {
-    cat, reason, st, cob, u30, u7, u90, age, isNew,
-    stock: stockPos, stockReal, brokenInv,
-    variants, hasSizeBreak, brokenSizes,
-    lostUnits: totalLostUnits, lostMoney: totalLostMoney,
-    trend30, trend7, approx, hasSizeCurve, stConfiable,
-  };
-}
-
-// Guards de "Restock urgente": evita el falso positivo cuando ST es alto pero
-// la demanda absoluta es baja, O cuando el producto recién empezó a vender (demoró en salir).
-// Se ejecuta DESPUÉS de calcular stats globales del catálogo.
-function faRefineUrgency(a, medianU30){
-  // Piso de velocity absoluta: 40% de la mediana del catálogo, con mínimo de 5u/mes
-  const MIN_URGENT = Math.max(5, Math.round(medianU30 * 0.4));
-
-  // Promoción: AGOTADOS con buena velocidad → Restock urgente
-  // Cuando algo se agotó pero vendía bien, ES candidato a restock prioritario
-  // (no quedó "agotado y olvidado"). Saltamos los otros guards porque agotado
-  // por demanda ES la definición de urgente.
-  if (a.cat === 'sold' && a.u30 >= MIN_URGENT){
-    a.cat = 'r1';
-    a.reason = `agotado · vendía ${a.u30}u/mes · restock urgente`;
-    return;
-  }
-
-  if (a.cat !== 'r1') return;
-  // Acceleration ratio: velocidad de los últimos 7d vs promedio mensual (u30/4.3)
-  const weeklyAvg = a.u30 / 4.3;
-  const accelRatio = weeklyAvg > 0.2 ? (a.u7 || 0) / weeklyAvg : 0;
-
-  // Guard 1: demanda absoluta muy baja
-  if (a.u30 < MIN_URGENT){
-    a.cat = 'sano';
-    a.reason = `ST ${a.st}% pero solo ${a.u30}u/mes · demanda estructuralmente baja, no urgente`;
-    return;
-  }
-  // Guard 2: se está enfriando (vendía pero ya no)
-  if (accelRatio < 0.4 && (a.u7 || 0) <= 1){
-    a.cat = 'sano';
-    a.reason = `ST ${a.st}% pero demanda apagándose (${a.u7 || 0}u últimos 7d) · no urgente`;
-    return;
-  }
-  // Guard 3: recién arrancó (la mayoría de ventas son recientes — demoró en salir)
-  if (accelRatio > 2.5 && a.age > 21){
-    a.cat = 'r2';
-    a.reason = `ST ${a.st}% pero acelerando recién (${a.age}d en tienda) · incluir en curva próxima, no urgencia`;
-    return;
-  }
-  // Pasa los guards → urgente genuino; mantenemos cat y razón originales
-}
-
-function faTrendArrow(trend30, trend7){
-  const t = Math.abs(trend7) >= 20 ? trend7 : trend30;
-  if (t > 50) return '<span class="fa-trend up" title="acelerando fuerte">↑↑</span>';
-  if (t > 15) return '<span class="fa-trend up" title="acelerando">↑</span>';
-  if (t < -50) return '<span class="fa-trend down" title="cayendo fuerte">↓↓</span>';
-  if (t < -15) return '<span class="fa-trend down" title="cayendo">↓</span>';
-  return '';
-}
-
-const FA_CAT_LABEL = {
-  broken: 'Inv. roto',
-  sold: 'Agotado',
-  r1: 'Restock urgente',
-  r2: 'Restock medio',
-  r3: 'Restock ligero',
-  push: 'Marketing push',
-  sano: 'Sanos',
-  sobre: 'Sobrestock',
-  liquidar: 'Liquidar',
-};
-const FA_CAT_ORDER = ['r1','r2','r3','sold','broken','push','sano','sobre','liquidar'];
-let faActiveFilter = 'r1';
-
-
-
-function renderProductStatus(){
-  const el = document.getElementById('prodStatus');
-  if (!el) return;
-  try {
-    _renderProductStatusInner();
-  } catch (err) {
-    console.error('renderProductStatus error:', err);
-    el.innerHTML = `<div class="fa-empty">Error renderizando dashboard: ${(err && err.message) || 'desconocido'}<br><small style="font-size:10px;color:var(--grey)">Marketing Dept y Producción siguen funcionando. Forzá refresh para reintentar.</small></div>`;
-  }
-}
-
-function _renderProductStatusInner(){
-  const el = document.getElementById('prodStatus');
-  const meta = document.getElementById('prodStatusMeta');
-  if (!el) return;
-  if (!app.catalog.length){ el.innerHTML = '<div class="fa-empty">Sin catálogo aún. Corre el refresh de Shopify.</div>'; return; }
-
-  // Solo JEANS activos
-  const isJean = t => /^JEAN[\s·\-]/i.test((t || '').trim());
-  const products = app.catalog.filter(p => isJean(p.title) && ((p.total ?? 0) !== 0 || (p.units30d_native ?? p.units30d ?? p.units7d ?? p.orders7d ?? 0) > 0));
-  const analyzed = products.map(p => ({ p, a: faAnalyze(p) }));
-  const anyApprox = analyzed.some(x => x.a.approx);
-  const hasNative = analyzed.some(x => x.p.units30d_native !== null && x.p.units30d_native !== undefined);
-
-  // Stats globales para calibrar el piso de "Restock urgente"
-  // Mediana del u30 entre productos que venden — usado como referencia de "velocidad normal"
-  const u30Values = analyzed.map(x => x.a.u30).filter(v => v > 0).sort((a,b) => a-b);
-  const medianU30 = u30Values.length ? u30Values[Math.floor(u30Values.length / 2)] : 5;
-
-  // Aplicar guards anti-falso-urgente: ST alto ≠ urgencia si demanda absoluta es baja
-  // o si el producto recién empezó a vender (demoró en salir, no escasez crónica)
-  analyzed.forEach(x => faRefineUrgency(x.a, medianU30));
-
-  // Conteos por categoría (después del refine)
-  const counts = {};
-  FA_CAT_ORDER.forEach(k => counts[k] = 0);
-  analyzed.forEach(x => { counts[x.a.cat] = (counts[x.a.cat] || 0) + 1; });
-
-  // KPI totals
-  const sold30 = analyzed.reduce((s,x) => s + (x.a.u30 || 0), 0);
-  const lostUnitsTotal = analyzed.reduce((s,x) => s + (x.a.lostUnits || 0), 0);
-  const lostMoneyTotal = analyzed.reduce((s,x) => s + (x.a.lostMoney || 0), 0);
-
-  // Top rolling 30d (10 productos)
-  const topRolling = analyzed
-    .filter(x => x.a.u30 > 0)
-    .sort((a,b) => b.a.u30 - a.a.u30)
-    .slice(0, 10);
-  const maxTop = Math.max(1, ...topRolling.map(x => x.a.u30));
-
-  // Mix de tallas dinámico (sum por talla / sum total) — sobre las ventas reales
-  const sizeMix = {};
-  let sizeMixTotal = 0;
-  analyzed.forEach(({a}) => {
-    a.variants.forEach(v => {
-      sizeMix[v.size] = (sizeMix[v.size] || 0) + v.sold;
-      sizeMixTotal += v.sold;
-    });
-  });
-  const sizeMixPct = {};
-  Object.keys(sizeMix).forEach(s => {
-    sizeMixPct[s] = sizeMixTotal > 0 ? Math.round((sizeMix[s] / sizeMixTotal) * 100) : 0;
-  });
-
-  if (meta) meta.textContent = `${analyzed.length} jeans · ${hasNative ? 'native Shopify' : 'aprox órdenes'}`;
-
-  // Filtros (solo categorías con productos)
-  const filterChips = [
-    { key: 'all', label: 'Todos', count: analyzed.length },
-    ...FA_CAT_ORDER.map(k => ({ key: k, label: FA_CAT_LABEL[k], count: counts[k] }))
-  ].filter(c => c.key === 'all' || c.count > 0);
-
-  // Si el filtro activo quedó vacío, vuelvo a 'all'
-  if (faActiveFilter !== 'all' && (counts[faActiveFilter] || 0) === 0) faActiveFilter = 'all';
-
-  // Cards filtradas + orden interno
-  const filtered = analyzed.filter(x => faActiveFilter === 'all' || x.a.cat === faActiveFilter);
-  filtered.sort((a,b) => {
-    // por venta perdida primero, luego por urgencia (menor cobertura)
-    if (b.a.lostUnits !== a.a.lostUnits) return b.a.lostUnits - a.a.lostUnits;
-    if (a.a.cat !== b.a.cat) return FA_CAT_ORDER.indexOf(a.a.cat) - FA_CAT_ORDER.indexOf(b.a.cat);
-    return a.a.cob - b.a.cob;
-  });
-
-  el.innerHTML = `
-    <div class="fa-kpis">
-      <div class="fa-kpi">
-        <div class="fa-kpi-label">Vendido 30d</div>
-        <div class="fa-kpi-num">${sold30}</div>
-        <div class="fa-kpi-sub">unidades · jeans activos</div>
-      </div>
-      <div class="fa-kpi lost">
-        <div class="fa-kpi-label">Venta perdida 30d</div>
-        <div class="fa-kpi-num">${lostUnitsTotal}</div>
-        <div class="fa-kpi-sub">${fmtMoneyShort(lostMoneyTotal)} · quiebres de talla</div>
-      </div>
-      <div class="fa-kpi urgente">
-        <div class="fa-kpi-label">Restock urgente</div>
-        <div class="fa-kpi-num">${counts.r1}</div>
-        <div class="fa-kpi-sub">ST ≥ 80% · agotándose</div>
-      </div>
-      <div class="fa-kpi push">
-        <div class="fa-kpi-label">Marketing push</div>
-        <div class="fa-kpi-num">${counts.push}</div>
-        <div class="fa-kpi-sub">pauta + contenido</div>
-      </div>
-    </div>
-
-    ${topRolling.length ? `<div class="fa-top">
-      <div class="fa-top-head"><span>Top Rolling 30d</span><span class="fa-top-sub">unidades · 30 días</span></div>
-      ${topRolling.map(x => `
-        <div class="fa-bar-row">
-          <div class="fa-bar-name">${escapeHtml(shortNameFa(x.p.title))}</div>
-          <div class="fa-bar-track"><div class="fa-bar-fill" style="width:${Math.round((x.a.u30/maxTop)*100)}%"></div></div>
-          <div class="fa-bar-val">${x.a.u30}</div>
-        </div>
-      `).join('')}
-    </div>` : ''}
-
-    ${sizeMixTotal > 0 ? `<div class="fa-mix">
-      <div class="fa-top-head"><span>Mix de tallas · 30d</span><span class="fa-top-sub">% de ventas totales</span></div>
-      <div class="fa-mix-bars">
-        ${Object.keys(sizeMixPct).sort((a,b) => sizeOrderIndex(a) - sizeOrderIndex(b)).map(s => `
-          <div class="fa-mix-bar">
-            <div class="fa-mix-pct">${sizeMixPct[s]}%</div>
-            <div class="fa-mix-track"><div class="fa-mix-fill" style="height:${Math.max(4, sizeMixPct[s]*1.5)}px"></div></div>
-            <div class="fa-mix-label">${escapeHtml(s)}</div>
-          </div>
-        `).join('')}
-      </div>
-      <div class="fa-mix-note">Para un restock de N unidades, esta es tu curva real (no pareja).</div>
-    </div>` : ''}
-
-    <div class="fa-filters-head">Detalle por producto</div>
-    <div class="fa-filters">
-      ${filterChips.map(c => `<button class="fa-chip${c.key === faActiveFilter ? ' active' : ''}" data-fa-filter="${c.key}">${c.label} (${c.count})</button>`).join('')}
-    </div>
-
-    <div class="fa-grid">
-      ${filtered.length === 0 ? `<div class="fa-empty">No hay productos en "${FA_CAT_LABEL[faActiveFilter] || 'esta categoría'}"</div>` : filtered.map(({p,a}) => {
-        const stockClass = a.stockReal < 0 ? 'neg' : (a.stockReal === 0 ? 'zero' : '');
-        const cobShow = a.cob >= 99 ? '—' : (a.cob < 0.1 ? '<0.1m' : a.cob.toFixed(1) + 'm');
-        const stShow = a.st === null ? '—' : `${a.st}%`;
-        const newBadge = a.isNew ? `<span class="fa-new-badge" title="lanzado hace ${a.age} días">NUEVO ${a.age}d</span>` : '';
-        const sizesHtml = a.variants.length ? `
-          <div class="fa-sizes">
-            ${a.variants.map(v => `
-              <div class="fa-size-row ${v.broken ? 'broken' : (v.ending === 0 ? 'zero' : '')}" title="vendido 30d / stock actual">
-                <span class="fa-size-name">${escapeHtml(v.size)}</span>
-                <span class="fa-size-stock">${v.ending}</span>
-                <span class="fa-size-bar"><span style="width:${Math.min(100, v.stV)}%"></span></span>
-                <span class="fa-size-pct">${v.stV}%</span>
-              </div>
-            `).join('')}
-          </div>` : '';
-        const lostHtml = a.lostUnits > 0 ? `
-          <div class="fa-lost"><b>−${a.lostUnits}u</b> venta perdida${a.lostMoney ? ' · ' + fmtMoneyShort(a.lostMoney) : ''}</div>` : '';
-        return `<div class="fa-card ${a.cat}">
-          <div class="fa-card-head">
-            <span class="fa-cat">${FA_CAT_LABEL[a.cat]}</span>
-            ${newBadge}
-          </div>
-          <div class="fa-title">${escapeHtml(shortNameFa(p.title))} ${faTrendArrow(a.trend30, a.trend7)}</div>
-          <div class="fa-metrics">
-            <div class="fa-metric"><div class="fa-metric-label">Roll 30d</div><div class="fa-metric-val">${a.u30}</div></div>
-            <div class="fa-metric"><div class="fa-metric-label">Stock</div><div class="fa-metric-val ${stockClass}">${a.stockReal}</div></div>
-            <div class="fa-metric"><div class="fa-metric-label">Cob.</div><div class="fa-metric-val">${cobShow}</div></div>
-          </div>
-          <div class="fa-st-row"><span>sell-through 30d</span><span class="fa-st-pct">${stShow}</span></div>
-          <div class="fa-st-bar"><span style="width:${Math.min(100, a.st || 0)}%"></span></div>
-          ${lostHtml}
-          ${sizesHtml}
-          <div class="fa-reason">${escapeHtml(a.reason)}</div>
-          ${renderFaProdAction(p)}
-        </div>`;
-      }).join('')}
-    </div>
-
-    ${!hasNative ? `<div style="font-family:'Poppins',sans-serif;font-weight:600;font-size:9.5px;color:var(--grey);letter-spacing:.04em;margin-top:18px;text-align:center;line-height:1.6">
-      * Aproximado: usando órdenes como proxy de unidades.<br>
-      Redeploya refresh-shopify para usar ShopifyQL nativo (requiere Shopify Plus).
-    </div>` : ''}
-  `;
-}
-
-// Filter chip handler
-document.addEventListener('click', e => {
-  const chip = e.target.closest('[data-fa-filter]');
-  if (!chip) return;
-  faActiveFilter = chip.getAttribute('data-fa-filter');
-  renderProductStatus();
-});
-
-// === Helpers para detectar restock/lote ya activo ===
-const PROD_STAGE_LABEL = {
-  pre: 'en Pre (muestra)', corte: 'en Corte', proceso: 'en Proceso', confeccion: 'en Confección',
-  lavanderia: 'en Lavandería', terminacion: 'en Terminación', entrega: '✓ entregado',
-};
-const PROD_NEXT_STAGE_LABEL = {
-  null: 'en Pre · muestra', undefined: 'en Pre · muestra',
-  pre: 'en Corte',
-  corte: 'en Confección', confeccion: 'en Proceso/Lavandería',
-  proceso: 'en Lavandería', lavanderia: 'en Terminación',
-  terminacion: 'en Entrega', entrega: '✓ entregado',
-};
-function faFindActive(p){
-  if (!p) return null;
-  // 1) Standalone entry (matching gid o nombre exacto), restock pendiente
-  const standalone = pipeline.find(e =>
-    !e.batch_id &&
-    (e.product_gid === p.gid || (e.product_name && e.product_name.toLowerCase() === (p.title || '').toLowerCase())) &&
-    e.entry_type === 'restock' &&
-    e.status !== 'llego' && e.stage !== 'entrega'
-  );
-  if (standalone) return { kind: 'restock', entry: standalone };
-  // 2) Lote (matching nombre)
-  const batch = batches.find(b =>
-    b.name && b.name.toLowerCase() === (p.title || '').toLowerCase() &&
-    b.batch_stage !== 'entrega'
-  );
-  if (batch) return { kind: 'batch', batch };
-  return null;
-}
-function renderFaProdAction(p){
-  const active = faFindActive(p);
-  if (active){
-    let label, qty, stageLabel;
-    if (active.kind === 'batch'){
-      label = 'Lote activo';
-      qty = active.batch.total_quantity;
-      stageLabel = PROD_NEXT_STAGE_LABEL[active.batch.batch_stage];
-    } else {
-      label = 'Restock activo';
-      qty = active.entry.quantity;
-      stageLabel = PROD_NEXT_STAGE_LABEL[active.entry.stage];
-    }
-    const bits = [`<b>${label}</b>`];
-    if (qty) bits.push(`${qty}u`);
-    if (stageLabel) bits.push(stageLabel);
-    const jumpKind = active.kind === 'batch' ? 'batch' : 'entry';
-    const jumpId = active.kind === 'batch' ? active.batch.id : active.entry.id;
-    return `<div class="fa-active-badge" data-fa-jump-prod="1" data-fa-jump-kind="${jumpKind}" data-fa-jump-id="${jumpId}" title="Ir a Producción">✓ ${bits.join(' · ')}</div>`;
-  }
-  return `<div class="fa-actions">
-    <button class="fa-act-btn" data-fa-action="restock" data-fa-product-gid="${escapeHtml(p.gid || '')}">+ Restock</button>
-    <button class="fa-act-btn batch" data-fa-action="batch" data-fa-product-gid="${escapeHtml(p.gid || '')}">+ Lote</button>
-  </div>`;
-}
-
-// Click en badge "Restock activo" → ir a Producción con su desglose abierto
 document.addEventListener('click', e => {
   const badge = e.target.closest('[data-fa-jump-prod]');
   if (!badge) return;
@@ -2413,232 +1926,7 @@ async function renderWeekNow(){
   }).join('');
 }
 
-// ═══ Analytics · presupuesto contra real por canal (reglas J5–J8 de Juliana) ═══
-async function renderChannels(){
-  const hero = document.getElementById('anHero'), rail = document.getElementById('anChannels');
-  if (!hero || !rail) return;
-  const now = new Date(Date.now() - 5 * 3600_000), today = now.toISOString().slice(0, 10), m0 = today.slice(0, 7) + '-01';
-  const mEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
-  const [bd, sd, st] = await Promise.all([
-    supabase.from('budget_daily').select('day,channel,amount').gte('day', m0).lte('day', mEnd),
-    supabase.from('sales_channel_daily').select('day,channel,net,orders').gte('day', m0).lte('day', today),
-    supabase.from('budget_settings').select('th_on_target,th_attention,th_pace_max,ticket').eq('id', 1).maybeSingle(),
-  ]);
-  const th = st.data || { th_on_target: 1, th_attention: .9, th_pace_max: 1.1 };
-  const CH = [['tienda', 'Tienda'], ['online', 'Online'], ['whatsapp', 'WhatsApp'], ['falabella', 'Falabella']];
-  const agg = {}; CH.forEach(([c]) => agg[c] = { month: 0, toDate: 0, real: 0, today: 0, todayGoal: 0, orders: 0 });
-  (bd.data || []).forEach(r => { const a = agg[r.channel]; if (!a) return; a.month += +r.amount; if (r.day <= today) a.toDate += +r.amount; if (r.day === today) a.todayGoal = +r.amount; });
-  (sd.data || []).forEach(r => { const a = agg[r.channel]; if (!a) return; a.real += +r.net; a.orders += r.orders || 0; if (r.day === today) a.today = +r.net; });
-  const mill = v => '$' + (v / 1e6).toFixed(1).replace('.', ',') + ' M';
-  const MESF = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  const T = { month: 0, toDate: 0, real: 0 }; CH.forEach(([c]) => { T.month += agg[c].month; T.toDate += agg[c].toDate; T.real += agg[c].real; });
-  const cards = CH.map(([c, label]) => {
-    const a = agg[c]; const has = a.month > 0;
-    const cump = a.toDate ? a.real / a.toDate : null;
-    const rest = a.month - a.toDate, falta = Math.max(0, a.month - a.real), ritmo = rest > 0 ? falta / rest : null;
-    const proj = a.toDate ? a.real + rest * cump : a.month;
-    const state = !has ? 'sin' : cump == null ? 'sin' : (cump < th.th_attention || (ritmo != null && ritmo > th.th_pace_max)) ? 'bad' : cump < th.th_on_target ? 'warn' : 'ok';
-    const lbl = { ok: 'En meta', warn: 'Atención', bad: 'Alerta', sin: 'Sin meta' }[state];
-    return `<div class="need-m ${state === 'sin' ? '' : state}" style="cursor:default"><span class="mn">${label}</span>
-      <span class="gp">${has ? Math.round((cump || 0) * 100) + ' %' : mill(a.real)}</span>
-      <span class="gu">${has ? `${mill(a.real)} de ${mill(a.toDate)} a la fecha` : 'vendido este mes, sin presupuesto'}</span>
-      <span class="cv"><span>${has ? `proyecta <b>${mill(proj)} de ${mill(a.month)}</b>` : `<b>${a.orders} pedidos</b>`}</span><span class="chip" style="background:rgba(0,0,0,.08);border-radius:999px;padding:3px 8px;font-size:10px;font-weight:600">${lbl}</span></span>
-      ${has && ritmo != null ? `<span class="gu" style="margin-top:4px">para cumplir hay que vender el ${Math.round(ritmo * 100)} % del presupuesto que queda</span>` : ''}</div>`;
-  }).join('');
-  rail.innerHTML = cards;
-  const cT = T.toDate ? T.real / T.toDate : null;
-  const best = CH.map(([c, l]) => [agg[c].toDate ? agg[c].real / agg[c].toDate : -1, l]).sort((a, b) => b[0] - a[0])[0];
-  const worst = CH.map(([c, l]) => [agg[c].toDate ? agg[c].real / agg[c].toDate : 9, l]).sort((a, b) => a[0] - b[0])[0];
-  hero.innerHTML = `<div class="k">${MESF[now.getUTCMonth()]}, al ${now.getUTCDate()}</div><p class="say">${cT == null ? `Llevamos <b>${mill(T.real)}</b> este mes.` : `Vamos en <b>${mill(T.real)}</b> de ${mill(T.toDate)} que debíamos llevar: <em>${Math.round(cT * 100)} %</em>. ${best[0] >= 0 ? `${best[1]} es el canal que mejor va` : ''}${worst[0] < 9 && worst[1] !== best[1] ? `, ${worst[1]} el que más falta` : ''}.`}</p>`;
-}
-
-// ═══ Analytics · semáforo diario del presupuesto ═══
-// Cada día: venta neta sin IVA (sales_channel_daily, la llena refresh-channels cada hora) contra budget_daily.
-// Verde = cumplido (≥ th_on_target), amarillo = casi (≥ th_attention), rojo = no cumplido.
-// "Atrás" = presupuesto de los días ya cerrados − lo vendido esos días. Hoy va aparte, "en curso".
-// Total = Tienda + Online + WhatsApp + Falabella (Falabella no tiene presupuesto propio, pero su venta suma).
-const SM_CH = [['total', 'Total'], ['tienda', 'Tienda'], ['online', 'Online'], ['whatsapp', 'WhatsApp']];
-const SM_CHN = { tienda: 'Tienda', online: 'Online', whatsapp: 'WhatsApp', falabella: 'Falabella', otro: 'Otros' };
-const SM_MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const SM_DOW = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
-let smCh = 'total', smMonth = null, smCache = {}, smTh = null, smRange = null, smData = null;
-// Pesos o unidades. Unidades = presupuesto del día ÷ precio neto por unidad del canal (budget_settings.unit_price, jun–sep como el plan de María)
-let smUnit = false, smUP = null;
-try { smUnit = localStorage.getItem('smUnit') === '1'; } catch (e) {}
-const smToday = () => new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
-const smUnd = v => { const a = Math.round(Math.abs(v)), sg = v < 0 && a ? '−' : ''; return sg + a.toLocaleString('es-CO') + (a === 1 ? ' und' : ' unds'); };
-const smMill = v => { if (smUnit) return smUnd(v); const a = Math.abs(v), sg = v < 0 ? '−' : ''; return sg + (a >= 1e6 ? '$' + (a / 1e6).toFixed(1).replace('.', ',') + ' M' : '$' + Math.round(a / 1e3).toLocaleString('es-CO') + ' mil'); };
-const smShort = v => smUnit ? Math.round(v) + 'u' : v >= 1e6 ? '$' + (v / 1e6).toFixed(1).replace('.', ',') + 'M' : '$' + Math.round(v / 1e3) + 'k';
-const smPct = (s, g) => g ? Math.floor(s / g * 100) : null; // hacia abajo: 99,6 % no es 100 %
-const smLong = iso => { const d = new Date(iso + 'T12:00:00Z'); return `${SM_DOW[d.getUTCDay()]} ${d.getUTCDate()} de ${SM_MES[d.getUTCMonth()]}`; };
-const smShortDay = iso => { const d = new Date(iso + 'T12:00:00Z'); return `${SM_DOW[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()}`; };
-
-async function smLoad(month, force){
-  if (smCache[month] && !force) return smCache[month];
-  const [y, m] = month.split('-').map(Number);
-  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const m0 = `${month}-01`, mEnd = `${month}-${String(n).padStart(2, '0')}`;
-  const [bd, sd, st] = await Promise.all([
-    supabase.from('budget_daily').select('day,channel,amount,event').gte('day', m0).lte('day', mEnd),
-    supabase.from('sales_channel_daily').select('day,channel,net,units,orders,updated_at').gte('day', m0).lte('day', mEnd),
-    smTh ? Promise.resolve({ data: smTh }) : supabase.from('budget_settings').select('th_on_target,th_attention,unit_price').eq('id', 1).maybeSingle(),
-  ]);
-  if (bd.error) throw bd.error;
-  smTh = st.data || { th_on_target: 1, th_attention: .9 };
-  smUP = smTh.unit_price || smUP || {};
-  const days = {};
-  for (let d = 1; d <= n; d++){ const k = `${month}-${String(d).padStart(2, '0')}`; days[k] = { day: k, event: null, goal: {}, sold: {}, orders: {}, goalU: {}, soldU: {} }; }
-  (bd.data || []).forEach(r => { const x = days[r.day]; if (!x) return; x.goal[r.channel] = (x.goal[r.channel] || 0) + +r.amount; const up = +(smUP[r.channel] || 0); if (up) x.goalU[r.channel] = (x.goalU[r.channel] || 0) + r.amount / up; if (r.event) x.event = r.event; });
-  let upd = null;
-  (sd.data || []).forEach(r => { const x = days[r.day]; if (!x) return; x.sold[r.channel] = (x.sold[r.channel] || 0) + +r.net; x.soldU[r.channel] = (x.soldU[r.channel] || 0) + (+r.units || 0); x.orders[r.channel] = (x.orders[r.channel] || 0) + (r.orders || 0); if (!upd || r.updated_at > upd) upd = r.updated_at; });
-  return (smCache[month] = { month, days: Object.values(days), upd });
-}
-function smVal(x, ch){
-  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-  const G = smUnit ? x.goalU : x.goal, S = smUnit ? x.soldU : x.sold;
-  return ch === 'total' ? { goal: sum(G), sold: sum(S), orders: sum(x.orders) } : { goal: G[ch] || 0, sold: S[ch] || 0, orders: x.orders[ch] || 0 };
-}
-function smState(goal, sold){
-  if (!goal) return 'sin';
-  const r = sold / goal, th = smTh || { th_on_target: 1, th_attention: .9 };
-  return r >= th.th_on_target ? 'ok' : r >= th.th_attention ? 'warn' : 'bad';
-}
-function smSummary(data, ch, today){
-  const S = { goalClosed: 0, soldClosed: 0, goalMonth: 0, soldAll: 0, goalToDate: 0, goalRest: 0, daysRest: 0, ok: 0, warn: 0, bad: 0 };
-  data.days.forEach(x => {
-    const v = smVal(x, ch); S.goalMonth += v.goal;
-    if (x.day <= today){ S.soldAll += v.sold; S.goalToDate += v.goal; }
-    if (x.day < today){ S.goalClosed += v.goal; S.soldClosed += v.sold; const st = smState(v.goal, v.sold); if (S[st] != null) S[st]++; }
-    else { S.goalRest += v.goal; if (v.goal) S.daysRest++; }
-  });
-  S.gap = S.soldClosed - S.goalClosed;
-  S.falta = Math.max(0, S.goalMonth - S.soldAll);
-  return S;
-}
-const SM_LBL = { ok: 'Cumplido', warn: 'Casi', bad: 'No cumplido', sin: 'Sin meta' };
-
-async function renderSemaforo(force){
-  const cards = document.getElementById('smCards'), cal = document.getElementById('smCal');
-  if (!cards || !cal) return;
-  const today = smToday();
-  if (!smMonth) smMonth = today.slice(0, 7);
-  if (!smRange){
-    const [a, b] = await Promise.all([
-      supabase.from('budget_daily').select('day').order('day', { ascending: true }).limit(1).maybeSingle(),
-      supabase.from('budget_daily').select('day').order('day', { ascending: false }).limit(1).maybeSingle(),
-    ]);
-    smRange = [a.data?.day?.slice(0, 7) || smMonth, b.data?.day?.slice(0, 7) || smMonth];
-  }
-  const seg = document.getElementById('smSeg');
-  seg.innerHTML = SM_CH.map(([c, l]) => `<button role="tab" aria-selected="${c === smCh}" class="${c === smCh ? 'on' : ''}" data-sm-ch="${c}">${l}</button>`).join('');
-  seg.querySelectorAll('[data-sm-ch]').forEach(b => b.addEventListener('click', () => { smCh = b.getAttribute('data-sm-ch'); renderSemaforo(); }));
-  const useg = document.getElementById('smUnitSeg');
-  if (useg){
-    useg.innerHTML = [[false, 'Pesos'], [true, 'Unidades']].map(([u, l]) => `<button role="tab" aria-selected="${u === smUnit}" class="${u === smUnit ? 'on' : ''}" data-sm-u="${u ? 1 : 0}">${l}</button>`).join('');
-    useg.querySelectorAll('[data-sm-u]').forEach(b => b.addEventListener('click', () => { smUnit = b.getAttribute('data-sm-u') === '1'; try { localStorage.setItem('smUnit', smUnit ? '1' : '0'); } catch (e) {} renderSemaforo(); }));
-  }
-  const prev = document.getElementById('smPrev'), next = document.getElementById('smNext');
-  prev.disabled = smMonth <= smRange[0]; next.disabled = smMonth >= smRange[1];
-  prev.style.opacity = prev.disabled ? .35 : 1; next.style.opacity = next.disabled ? .35 : 1;
-
-  const data = smData = await smLoad(smMonth, force || smMonth === today.slice(0, 7));
-  const [y, m] = smMonth.split('-').map(Number);
-  const S = smSummary(data, smCh, today);
-  const isCur = smMonth === today.slice(0, 7), isPast = smMonth < today.slice(0, 7);
-  const mesL = SM_MES[m - 1], chL = SM_CH.find(c => c[0] === smCh)[1];
-  document.getElementById('smMonthLbl').textContent = `${mesL.charAt(0).toUpperCase() + mesL.slice(1)} día a día${smCh === 'total' ? '' : ', ' + chL}`;
-
-  const out = [];
-  // Ayer
-  const yIso = new Date(new Date(today + 'T12:00:00Z').getTime() - 86400_000).toISOString().slice(0, 10);
-  const yRow = isCur && data.days.find(x => x.day === yIso);
-  if (yRow){
-    const v = smVal(yRow, smCh), st = smState(v.goal, v.sold), d = v.sold - v.goal;
-    out.push(`<button class="sm-card ${st === 'sin' ? '' : st}" data-sm-day="${yIso}"><span class="mn"><span>Ayer, ${smShortDay(yIso)}</span><span class="lt"><i></i>${SM_LBL[st]}</span></span>
-      <span class="gp">${v.goal ? smPct(v.sold, v.goal) + ' %' : smMill(v.sold)}</span>
-      <span class="gu">${smMill(v.sold)} de ${smMill(v.goal)}. ${v.goal ? (d >= 0 ? `Se pasó por <b>${smMill(d)}</b>.` : `Faltaron <b>${smMill(-d)}</b>.`) : ''}</span></button>`);
-  }
-  // Hoy
-  const tRow = isCur && data.days.find(x => x.day === today);
-  if (tRow){
-    const v = smVal(tRow, smCh), p = smPct(v.sold, v.goal), f = v.goal - v.sold;
-    out.push(`<button class="sm-card live" data-sm-day="${today}"><span class="mn"><span>Hoy, en curso</span><span class="lt">${tRow.event ? escapeHtml(tRow.event) : ''}</span></span>
-      <span class="gp">${p != null ? p + ' %' : smMill(v.sold)}</span>
-      <span class="br"><i style="width:${Math.min(100, p || 0)}%;background:var(--rosa)"></i></span>
-      <span class="gu">${smMill(v.sold)} de ${smMill(v.goal)}. ${v.goal ? (f > 0 ? `Faltan <b>${smMill(f)}</b> para la meta.` : `<b>Meta cumplida</b>, va ${smMill(-f)} arriba.`) : ''}</span></button>`);
-  }
-  // Mes a la fecha (incluye hoy): lo vendido contra el presupuesto acumulado del 1 a hoy
-  if (isCur && S.goalToDate){
-    const st = smState(S.goalToDate, S.soldAll), d = S.soldAll - S.goalToDate;
-    out.push(`<div class="sm-card ${st}"><span class="mn"><span>${mesL} a la fecha</span><span class="lt"><i></i>${d >= 0 ? 'Adelante' : 'Atrás'}</span></span>
-      <span class="gp">${smPct(S.soldAll, S.goalToDate)} %</span>
-      <span class="br"><i style="width:${Math.min(100, smPct(S.soldAll, S.goalToDate) || 0)}%"></i></span>
-      <span class="gu">${smMill(S.soldAll)} de ${smMill(S.goalToDate)} que el presupuesto pide del 1 al ${+today.slice(8)}. ${d >= 0 ? `Va <b>${smMill(d)} arriba</b>` : `Faltan <b>${smMill(-d)}</b> para ir al día`}. La meta del mes es ${smMill(S.goalMonth)}.</span></div>`);
-  }
-  // Mes
-  if (S.goalMonth){
-    if (isPast){
-      const st = smState(S.goalMonth, S.soldAll), d = S.soldAll - S.goalMonth;
-      out.push(`<div class="sm-card ${st}"><span class="mn"><span>Cierre de ${mesL}</span><span class="lt"><i></i>${SM_LBL[st]}</span></span>
-        <span class="gp">${smPct(S.soldAll, S.goalMonth)} %</span>
-        <span class="gu">${smMill(S.soldAll)} de ${smMill(S.goalMonth)}. ${d >= 0 ? `Se pasó por <b>${smMill(d)}</b>` : `Quedó <b>${smMill(-d)} atrás</b>`}. ${S.ok} días en verde, ${S.warn} en amarillo y ${S.bad} en rojo.</span></div>`);
-    } else if (S.goalClosed){
-      const st = smState(S.goalClosed, S.soldClosed);
-      const per = S.daysRest ? S.falta / S.daysRest : 0, plan = S.daysRest ? S.goalRest / S.daysRest : 0, r = S.goalRest ? Math.round(S.falta / S.goalRest * 100) : null;
-      out.push(`<div class="sm-card ${st}"><span class="mn"><span>${mesL} hasta ayer</span><span class="lt"><i></i>${S.gap >= 0 ? 'Adelante' : 'Atrás'}</span></span>
-        <span class="gp">${S.gap >= 0 ? '+' : ''}${smMill(S.gap)}</span>
-        <span class="gu">${S.gap >= 0 ? 'por encima' : 'por debajo'} del presupuesto: ${smMill(S.soldClosed)} de ${smMill(S.goalClosed)}. ${S.ok} días en verde, ${S.warn} en amarillo y ${S.bad} en rojo.</span>
-        ${S.daysRest ? `<span class="gu" style="margin-top:4px">Para cerrar en ${smMill(S.goalMonth)} cada día que queda necesita <b>${smMill(per)}</b> en promedio, el plan dice ${smMill(plan)}${r != null ? ` (${r} %)` : ''}.</span>` : ''}</div>`);
-    } else {
-      out.push(`<div class="sm-card"><span class="mn"><span>Meta de ${mesL}</span></span><span class="gp">${smMill(S.goalMonth)}</span>
-        <span class="gu">${S.daysRest} días con presupuesto, en promedio ${smMill(S.goalMonth / (S.daysRest || 1))} por día.</span></div>`);
-    }
-  } else {
-    out.push(`<div class="sm-card"><span class="mn"><span>${mesL}</span></span><span class="gu">Este mes no tiene presupuesto cargado${smCh === 'total' ? '' : ' para ' + chL}.</span></div>`);
-  }
-  cards.innerHTML = out.join('');
-
-  // Calendario
-  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
-  let html = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => `<span class="dw">${d}</span>`).join('');
-  for (let i = 0; i < first; i++) html += '<span class="dc gap"></span>';
-  data.days.forEach(x => {
-    const v = smVal(x, smCh), dn = +x.day.slice(8);
-    let cls, txt;
-    if (x.day > today){ cls = 'fut'; txt = v.goal ? smShort(v.goal) : ''; }
-    else if (x.day === today){ cls = 'live today'; txt = v.goal ? smPct(v.sold, v.goal) + '%' : ''; }
-    else { const st = smState(v.goal, v.sold); cls = st === 'sin' ? '' : st; txt = v.goal ? smPct(v.sold, v.goal) + '%' : smShort(v.sold); }
-    const lab = `${smLong(x.day)}: ${smMill(v.sold)} de ${smMill(v.goal)}${x.event ? ', ' + x.event : ''}`;
-    html += `<button class="dc ${cls}" data-sm-day="${x.day}" aria-label="${escapeHtml(lab)}" title="${escapeHtml(lab)}"><span class="n">${dn}</span><span class="p">${txt}</span>${x.event ? '<span class="e"></span>' : ''}</button>`;
-  });
-  cal.innerHTML = html;
-  document.querySelectorAll('#smCards [data-sm-day], #smCal [data-sm-day]').forEach(b => b.addEventListener('click', () => smOpenDay(b.getAttribute('data-sm-day'))));
-  const mins = data.upd ? Math.round((Date.now() - new Date(data.upd).getTime()) / 60000) : null;
-  document.getElementById('smFoot').textContent = smUnit ? `Unidades vendidas contra el presupuesto del día convertido a unidades con el precio neto por unidad de cada canal (jun–sep)${mins != null && isCur ? `, actualizada hace ${mins < 60 ? mins + ' min' : Math.round(mins / 60) + ' h'}` : ''}. Toca un día para ver cada canal.` : `Venta neta sin IVA contra el presupuesto diario${mins != null && isCur ? `, actualizada hace ${mins < 60 ? mins + ' min' : Math.round(mins / 60) + ' h'}` : ''}. Toca un día para ver cada canal.`;
-}
-function smOpenDay(iso){
-  const x = smData && smData.days.find(d => d.day === iso); if (!x) return;
-  const today = smToday(), T = smVal(x, 'total'), live = iso === today, fut = iso > today;
-  const XG = smUnit ? x.goalU : x.goal, XS = smUnit ? x.soldU : x.sold;
-  const chs = ['tienda', 'online', 'whatsapp', 'falabella', 'otro'].filter(c => (XG[c] || 0) > 0 || (XS[c] || 0) > 0);
-  const st = smState(T.goal, T.sold), d = T.sold - T.goal;
-  const head = fut ? `Meta del día ${smMill(T.goal)}.` : live ? `En curso: ${smMill(T.sold)} de ${smMill(T.goal)}${T.goal ? `, faltan ${smMill(Math.max(0, -d))}` : ''}.`
-    : `${SM_LBL[st]}: ${smMill(T.sold)} de ${smMill(T.goal)}${T.goal ? (d >= 0 ? `, se pasó por ${smMill(d)}` : `, faltaron ${smMill(-d)}`) : ''}.`;
-  const rows = chs.map(c => {
-    const g = XG[c] || 0, s = XS[c] || 0, o = x.orders[c] || 0, cs = fut ? '' : live ? 'live' : smState(g, s);
-    return `<div class="sm-row"><span class="dot ${cs}"></span><span><span class="nm">${SM_CHN[c]}</span><br><span class="sb">${fut ? 'por venir' : `${o} pedido${o === 1 ? '' : 's'}`}${g ? '' : ', sin presupuesto'}</span></span>
-      <span class="vl"><b>${fut ? smMill(g) : smMill(s)}</b><span>${fut ? 'meta' : g ? `de ${smMill(g)}, ${smPct(s, g)} %` : ''}</span></span></div>`;
-  }).join('') || '<div class="sm-row"><span></span><span class="sb">Sin presupuesto ni ventas este día.</span><span></span></div>';
-  document.getElementById('smSheetBody').innerHTML = `<div class="gr"></div><h3>${smLong(iso).charAt(0).toUpperCase() + smLong(iso).slice(1)}</h3>
-    <div class="sub">${x.event ? escapeHtml(x.event) + '. ' : ''}${head}</div><div class="sm-rows">${rows}</div>
-    <div class="need-foot">${smUnit ? `Unidades netas. Precio por unidad usado: ${['tienda', 'online', 'whatsapp'].filter(c => smUP && smUP[c]).map(c => `${SM_CHN[c]} $${Math.round(smUP[c]).toLocaleString('es-CO')}`).join(', ')}, sin IVA.` : `Montos sin IVA. Con IVA la meta del día es ${smMill(T.goal * 1.19)}.`}</div>`;
-  document.getElementById('smSheet').classList.add('on');
-}
-document.getElementById('smSheet')?.querySelector('[data-sm-close]')?.addEventListener('click', () => document.getElementById('smSheet').classList.remove('on'));
-document.getElementById('smPrev')?.addEventListener('click', () => { const [y, m] = smMonth.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); smMonth = d.toISOString().slice(0, 7); renderSemaforo().catch(e => console.warn('semáforo', e)); });
-document.getElementById('smNext')?.addEventListener('click', () => { const [y, m] = smMonth.split('-').map(Number); const d = new Date(Date.UTC(y, m, 1)); smMonth = d.toISOString().slice(0, 7); renderSemaforo().catch(e => console.warn('semáforo', e)); });
-// La venta se actualiza cada hora: refrescar cada 10 min mientras la app está abierta
-setInterval(() => { if (document.visibilityState === 'visible' && typeof app.user !== 'undefined' && app.user && smMonth === smToday().slice(0, 7)) renderSemaforo(true).catch(() => {}); }, 600_000);
+// Analytics: ver assets/analytics.js
 
 // ═══ Inicio · hero del día ═══
 // Una frase con lo que importa hoy: tus piezas, la meta de la tienda y lo que llega esta semana.
@@ -2709,201 +1997,21 @@ async function renderHomeHero(){
   el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showHubSection(b.getAttribute('data-go'))));
 }
 
-// ═══ Marketing · Trimestre dorado ═══
-// La estrategia del Q4 (mezcla adquisición / autoridad / venta por mes) y el plan de acción comercial (PAC) por canal.
-const TD = {
-  oct: { label: 'Octubre',   mix: [70, 0, 30],  say: 'Octubre es para <b>llegarle a más gente</b>. No es mes de venta fuerte: sostiene costos y construye la lista para noviembre.', next: [['15 oct', 'Acceso anticipado a BF'], ['31 oct', 'Cierre de octubre']] },
-  nov: { label: 'Noviembre', mix: [33, 33, 34], say: 'Noviembre va en tres tiempos: <b>adquisición</b> al inicio, <b>confianza</b> a mediados y <b>venta</b> con la escalera y Black Friday al final.', next: [['13 nov', 'Quincena y puente'], ['20 nov', 'Vitrina BF lista'], ['26 nov', 'Preventa'], ['27 nov', 'Black Friday'], ['30 nov', 'Cyber Monday']] },
-  dic: { label: 'Diciembre', mix: [0, 20, 80],  say: 'Del 1 al 16 es <b>la ventana fuerte del año</b>: velitas, Santa\'s Workshop, regalos y envío rápido. Del 17 al 31 vuelve la adquisición.', next: [['7 dic', 'Velitas'], ['15 dic', 'Prima'], ['18 dic', 'Último día de pedidos online'], ['24 dic', 'Cierre temprano']] },
-};
-let pac = null, tdMonth = null, pacPeople = null;
-function tdCurrentMonth(){ const m = new Date(Date.now() - 5 * 3600_000).getUTCMonth(); return m === 9 ? 'oct' : m === 10 ? 'nov' : 'dic'; }
-async function loadPac(){
-  if (pac) return;
-  const [{ data, error }, tm] = await Promise.all([
-    supabase.from('plan_actions').select('*').order('channel'),
-    supabase.from('team_members').select('name,role').order('name'),
-  ]);
-  if (error){ console.warn('plan_actions', error.message); pac = []; return; }
-  pac = data || [];
-  pacPeople = (tm.data || []).filter(m => m.role !== 'viewer').map(m => m.name);
-}
-function renderTrimestre(){
-  const el = document.getElementById('tdCard');
-  if (!el) return;
-  tdMonth = tdMonth || tdCurrentMonth();
-  const t = TD[tdMonth];
-  const [a, u, v] = t.mix;
-  const acts = (pac || []).filter(x => x.month === tdMonth);
-  const chName = { tienda: 'Tienda', online: 'Online', whatsapp: 'WhatsApp', falabella: 'Falabella' };
-  const cards = acts.map(x => `<button class="td-ch" data-pac="${x.id}">
-      <span class="h"><span class="nm">${chName[x.channel] || x.channel}</span><span class="goal">${x.goal_m != null ? '$' + String(x.goal_m).replace('.', ',') : '—'}<small>M</small></span></span>
-      <span class="obj">${escapeHtml(x.objective || '')}</span>
-      <span class="own">dueño <b class="${x.owner ? '' : 'none'}">${x.owner ? '<i></i>' + escapeHtml(x.owner) : 'por asignar'}</b></span></button>`).join('')
-    || `<div class="td-ch" style="cursor:default"><span class="nm">Sin plan de acción</span><span class="obj">Octubre no tiene PAC: la estrategia es contenido de adquisición. Las metas por canal viven en el presupuesto.</span></div>`;
-  el.hidden = false;
-  el.innerHTML = `<div class="td-hero"><div class="td-top"><span class="td-k">Trimestre dorado</span>
-      <span class="td-seg">${['oct', 'nov', 'dic'].map(m => `<button class="${m === tdMonth ? 'on' : ''}" data-td="${m}">${TD[m].label.slice(0, 3)}</button>`).join('')}</span></div>
-      <p class="td-say">${t.say}</p>
-      <div class="td-mix">${a ? `<span class="adq" style="flex:${a}">${a} %</span>` : ''}${u ? `<span class="aut" style="flex:${u}">${u} %</span>` : ''}${v ? `<span class="ven" style="flex:${v}">${v} %</span>` : ''}</div>
-      <div class="td-leg"><span><i style="background:var(--black)"></i>Adquisición</span><span><i style="background:var(--paper);outline:1px solid rgba(0,0,0,.15)"></i>Autoridad</span><span><i style="background:var(--rosa-deep)"></i>Venta</span></div></div>
-    <div class="td-next">${t.next.map(([d, l]) => `<span><b>${d}</b>${l}</span>`).join('')}</div>
-    <div class="td-rail">${cards}</div>
-    <div class="td-hint">${acts.length ? 'Toca un canal para ver sus acciones, hitos y asignar dueño' : ''}</div>
-    <div class="need-sheet td-sheet" id="tdSheet"><div class="bg" data-td-close></div><div class="pn" id="tdSheetBody"></div></div>`;
-  el.querySelectorAll('[data-td]').forEach(b => b.addEventListener('click', () => { tdMonth = b.getAttribute('data-td'); renderTrimestre(); }));
-  el.querySelectorAll('[data-pac]').forEach(b => b.addEventListener('click', () => openPacSheet(b.getAttribute('data-pac'))));
-  el.querySelector('[data-td-close]').addEventListener('click', () => document.getElementById('tdSheet').classList.remove('on'));
-}
-function openPacSheet(id){
-  const x = (pac || []).find(p => p.id === id); if (!x) return;
-  const body = document.getElementById('tdSheetBody');
-  const chName = { tienda: 'Tienda', online: 'Online', whatsapp: 'WhatsApp', falabella: 'Falabella' };
-  const acts = String(x.actions || '').split('\n').map(l => l.replace(/^\d+\)\s*/, '').trim()).filter(Boolean);
-  const hits = String(x.milestones || '').split('\n').map(l => l.trim()).filter(Boolean);
-  const people = pacPeople || [];
-  body.innerHTML = `<div class="gr"></div><h3>${chName[x.channel] || x.channel}, ${TD[x.month]?.label.toLowerCase() || x.month}</h3>
-    <div class="sub">Meta ${x.goal_m != null ? '$' + String(x.goal_m).replace('.', ',') + ' M' : ''}. ${escapeHtml(x.objective || '')}</div>
-    <div class="td-own"><span>Dueño</span><select id="pacOwner"><option value="">por asignar</option>${people.map(n => `<option ${x.owner === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></div>
-    <div class="need-sec">Acciones</div><div class="td-list">${acts.map((l, i) => `<div class="a"><i>${i + 1}</i><span>${escapeHtml(l)}</span></div>`).join('')}</div>
-    <div class="need-sec">Hitos</div><div class="td-next" style="flex-wrap:wrap;margin-bottom:14px">${hits.map(h => { const [d, ...r] = h.split(':'); return `<span><b>${escapeHtml(d)}</b>${escapeHtml(r.join(':').trim())}</span>`; }).join('')}</div>
-    <div class="need-sec">Se mide con</div><div class="td-kpi">${escapeHtml(x.kpi || '')}</div>
-    <div class="need-foot" style="margin-top:12px">Cargo sugerido en el plan: ${escapeHtml(x.owner_role || '')}.</div>`;
-  document.getElementById('tdSheet').classList.add('on');
-  body.querySelector('#pacOwner').addEventListener('change', async e => {
-    const owner = e.target.value || null;
-    const { error } = await supabase.from('plan_actions').update({ owner }).eq('id', id);
-    if (error){ console.warn('owner', error.message); return; }
-    x.owner = owner; renderTrimestre();
-  });
-}
+// Marketing · Trimestre dorado: ver assets/trimestre.js
 
-// ═══ Plan de compra · necesidad vs producción ═══
-// Regla: demanda = (presupuesto × participación − ya vendido) ÷ precio neto;
-// seguridad = semanas × ritmo semanal (diciembre usa el ritmo de enero);
-// a comprar = ⌈max(0, demanda + seguridad − inventario inicial)⌉. Se cruza con lo que llega según el pipeline.
-let demandPlans = null, needCat = 'jeans', needSettings = null;
-async function loadNeedPlan(){
-  if (demandPlans) return;
-  const [dp, bs] = await Promise.all([
-    supabase.from('demand_plan').select('*').eq('is_current', true),
-    supabase.from('budget_settings').select('ss_weeks,discount_obsolete,jan_mult').eq('id', 1).maybeSingle(),
-  ]);
-  if (dp.error){ console.warn('demand_plan', dp.error.message); demandPlans = []; return; }
-  demandPlans = dp.data || [];
-  needSettings = bs.data || { ss_weeks: 8, discount_obsolete: true, jan_mult: 1 };
-}
-function computeNeed(plan, st){
-  const B = [plan.budget.oct, plan.budget.nov, plan.budget.dic].map(Number), days = [31, 30, 31];
-  const target = B.map(b => b * plan.share);
-  const pending = [Math.max(0, target[0] - plan.sold_before), target[1], target[2]];
-  const demand = pending.map(v => v / plan.net_price), full = target.map(v => v / plan.net_price);
-  const weekly = full.map((u, i) => u / days[i] * 7);
-  const ritmo = [weekly[0], weekly[1], (st.jan_mult ?? 1) * full[0] / 31 * 7];
-  const ss = ritmo.map(r => (st.ss_weeks ?? 8) * r);
-  const avail = plan.stock_active - (st.discount_obsolete === false ? 0 : plan.stock_obsolete);
-  const inv0 = [], need = [], inv1 = []; let cur = avail;
-  for (let i = 0; i < 3; i++){ inv0.push(cur); const n = Math.ceil(Math.max(0, demand[i] + ss[i] - cur)); need.push(n); cur = cur + n - demand[i]; inv1.push(cur); }
-  return { target, pending, demand, full, weekly, ritmo, ss, avail, inv0, need, inv1 };
-}
-function needArrivals(cat, cutoff){
-  const out = [0, 0, 0, 0], refs = [[], [], [], []]; let stale = 0;
-  (pipeline || []).forEach(e => {
-    if ((e.category || 'jeans') !== cat || e.status !== 'pendiente' || e.stage === 'entrega') return;
-    const q = e.quantity || 0, d = e.tentative_date;
-    const risk = !e.stage || e.stage === 'pre';
-    let i;
-    if (!d) i = 3; else if (d <= cutoff) { stale += q; return; } else { const m = d.slice(0, 7); i = m <= '2026-10' ? 0 : m === '2026-11' ? 1 : m === '2026-12' ? 2 : 3; }
-    out[i] += q; refs[i].push({ name: e.design_name || e.product_name, q, d, risk, stage: e.stage, photo: e.photo_url || findCatalogPhoto(e.product_name, e.product_gid) });
-  });
-  return { out, refs, stale };
-}
-function needState(){
-  const plan = demandPlans.find(p => p.category === needCat) || demandPlans[0];
-  const r = computeNeed(plan, needSettings || {});
-  const a = needArrivals(plan.category, plan.cutoff);
-  let inv = r.avail; const close = [];
-  for (let i = 0; i < 3; i++){ inv = inv + a.out[i] - r.demand[i]; close.push(inv); }
-  return { plan, r, a, close };
-}
-const NEED_M = ['Octubre', 'Noviembre', 'Diciembre', 'Enero'];
-const needN = v => Math.round(v).toLocaleString('es-CO');
-function needPhotos(refs, max){
-  const withPh = refs.filter(x => x.photo);
-  const shown = withPh.slice(0, max).map(x => `<img src="${escapeHtml(x.photo)}" alt="" loading="lazy">`).join('');
-  const rest = refs.length - Math.min(withPh.length, max);
-  return `<span class="need-ph">${shown || '<i></i>'}${rest > 0 ? `<span class="more">+${rest}</span>` : ''}</span>`;
-}
-const needSg = v => (v >= 0 ? '+' : '−') + needN(Math.abs(v));
-function needGauge(cls, pct){
-  // Arco de cobertura: cuánto del mes queda cubierto con lo que llega (100 % = stock de seguridad completo)
-  const p = Math.max(0, Math.min(1, pct)), r = 30, c = Math.PI * r;
-  return `<svg class="need-g" viewBox="0 0 80 44" aria-hidden="true"><path class="tr" d="M8 40 A32 32 0 0 1 72 40" fill="none" stroke-width="5" stroke-linecap="round"/>
-    <path class="fl" d="M8 40 A32 32 0 0 1 72 40" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * p).toFixed(1)} ${(c * 2).toFixed(0)}"/>
-</svg>`;
-}
-function renderNeed(){
-  const el = document.getElementById('needCard');
-  if (!el || !demandPlans || !demandPlans.length) return;
-  const { plan, r, a, close } = needState();
-  const cat = needCat === 'jeans' ? 'jeans' : 'tank tops';
-  // Frase: el primer mes que falla manda
-  const gaps = a.out.slice(0, 3).map((v, i) => v - r.need[i]);
-  const firstShort = close.findIndex(v => v < 0);
-  const firstGap = gaps.findIndex(g => g < 0);
-  let say, tone = 'ok';
-  if (firstShort >= 0){ tone = 'bad'; say = `En <b>${NEED_M[firstShort].toLowerCase()}</b> se acaban los ${cat}. Con lo que hoy está en producción faltan <em>${needN(-gaps[firstShort])}</em> para cumplir el presupuesto.`; }
-  else if (firstGap >= 0){ tone = 'warn'; say = `${NEED_M[firstGap]} cierra con <b>${(Math.max(0, close[firstGap]) / r.ritmo[firstGap]).toFixed(1).replace('.', ',')} semanas</b> de ${cat}, por debajo de las <span class="chip">${needSettings?.ss_weeks ?? 8} sem</span> de seguridad. Faltan <em>${needN(-gaps[firstGap])}</em> en el mes.`; }
-  else say = `Con lo que está en producción, los ${cat} alcanzan <b>todo el trimestre</b> con ${needSettings?.ss_weeks ?? 8} semanas de seguridad al cierre.`;
-  const cards = NEED_M.map((m, i) => {
-    if (i === 3) return `<button class="need-m later" data-need-m="3"><span class="mn">${m} o después</span><span class="gp">${needN(a.out[3])}</span><span class="gu">llegan fuera del Q4</span>${needPhotos(a.refs[3], 3)}<span class="cv"><span>${a.refs[3].length} referencias</span><b>›</b></span></button>`;
-    const g = gaps[i], cls = close[i] < 0 ? 'bad' : g >= 0 ? 'ok' : 'warn';
-    const cov = Math.max(0, close[i]) / r.ritmo[i], pct = cov / (needSettings?.ss_weeks ?? 8);
-    return `<button class="need-m ${cls}" data-need-m="${i}"><span class="mn">${m}</span><span class="gp">${needSg(g)}</span><span class="gu">${g >= 0 ? 'de sobra' : 'faltan'}: llegan ${needN(a.out[i])} de ${needN(r.need[i])}</span>
-      ${needPhotos(a.refs[i], 3)}<span class="cv"><span>cierra con<b>${close[i] < 0 ? '0' : needN(close[i])} (${cov.toFixed(1).replace('.', ',')} sem)</b></span>${needGauge(cls, pct)}</span></button>`;
-  }).join('');
-  el.hidden = false;
-  el.innerHTML = `<div class="need-hero ${tone === 'ok' ? 'ok' : ''}"><div class="need-top"><span class="need-k">Plan de compra Q4</span>
-      <span class="need-seg"><button class="${needCat === 'jeans' ? 'on' : ''}" data-need="jeans">Jeans</button><button class="${needCat === 'tank_tops' ? 'on' : ''}" data-need="tank_tops">Tank tops</button></span></div>
-      <p class="need-say">${say}</p></div>
-    <div class="need-rail">${cards}</div>
-    <div class="need-hint">Toca un mes para ver el cálculo y las referencias que llegan${a.stale ? `. ${needN(a.stale)} unds siguen "pendientes" con fecha vieja y no se cuentan` : ''}</div>
-    <div class="need-sheet" id="needSheet"><div class="bg" data-need-close></div><div class="pn" id="needSheetBody"></div></div>`;
-  el.querySelectorAll('[data-need]').forEach(b => b.addEventListener('click', () => { needCat = b.getAttribute('data-need'); renderNeed(); }));
-  el.querySelectorAll('[data-need-m]').forEach(b => b.addEventListener('click', () => openNeedSheet(+b.getAttribute('data-need-m'))));
-  el.querySelector('[data-need-close]').addEventListener('click', () => document.getElementById('needSheet').classList.remove('on'));
-}
-function openNeedSheet(i){
-  const { plan, r, a, close } = needState();
-  const body = document.getElementById('needSheetBody');
-  const refs = a.refs[i].sort((x, y) => (x.d || '9') < (y.d || '9') ? -1 : 1).map(x =>
-    `<div class="r ${x.risk ? 'risk' : ''}">${x.photo ? `<img src="${escapeHtml(x.photo)}" alt="" loading="lazy">` : '<i></i>'}<div>${escapeHtml(x.name)}<small>${x.d ? x.d.slice(8, 10) + '/' + x.d.slice(5, 7) : 'sin fecha'} ${x.risk ? '— sin arrancar' : (x.stage ? '— ' + x.stage : '')}</small></div><span class="q">${needN(x.q)}</span></div>`).join('') || '<div class="need-foot">Nada en producción para este mes.</div>';
-  let flow = '';
-  if (i < 3){
-    const rows = [['Arranca con', needN(r.inv0[i])], ['Se vende según presupuesto', '− ' + needN(r.demand[i])], ['Seguridad al cierre (' + (needSettings?.ss_weeks ?? 8) + ' sem)', '+ ' + needN(r.ss[i])],
-      ['A comprar', needN(r.need[i]), 'tot'], ['Llega según producción', needN(a.out[i])], ['Brecha', `<span class="${a.out[i] - r.need[i] >= 0 ? 'pos' : 'neg'}">${needSg(a.out[i] - r.need[i])}</span>`, 'tot'],
-      ['Cierra con', close[i] < 0 ? '0 (faltan ' + needN(-close[i]) + ')' : needN(close[i])]];
-    flow = `<div class="need-flow">${rows.map(([k, v, c]) => `<span class="${c || ''}">${k}</span><b>${v}</b>`).join('')}</div>`;
-  }
-  body.innerHTML = `<div class="gr"></div><h3>${NEED_M[i]}${i === 3 ? ' o después' : ''}, ${needCat === 'jeans' ? 'jeans' : 'tank tops'}</h3>
-    <div class="sub">${i < 3 ? `Presupuesto ${'$' + (r.target[i] / 1e6).toFixed(1).replace('.', ',')} M de ${needCat === 'jeans' ? 'jeans' : 'tank tops'} a $${needN(plan.net_price)} por unidad` : 'Lo que el pipeline tiene después de diciembre'}</div>
-    ${flow}<div class="need-sec">Llega en el mes</div><div class="need-refs">${refs}</div>
-    <div class="need-foot">Plan vigente: ${escapeHtml(plan.version)}. Stock al ${plan.cutoff.slice(8, 10)}/${plan.cutoff.slice(5, 7)}: ${needN(plan.stock_active)} activos, ${needN(plan.stock_obsolete)} obsoletos que no cuentan.</div>`;
-  document.getElementById('needSheet').classList.add('on');
-}
+// Producción · Plan de compra: ver assets/plan-compra.js
 
-let pipeline = [];
-let batches = []; // production_batches rows
+// pipeline y batches viven en core.app
 
 async function loadPipeline(){
-  // Carga batches + pipeline en paralelo
+  // Carga app.batches + app.pipeline en paralelo
   const [pipeRes, batchRes] = await Promise.all([
     supabase.from('product_pipeline').select('*').order('tentative_date', { ascending: true }),
     supabase.from('production_batches').select('*').order('tentative_date', { ascending: true }),
   ]);
   if (pipeRes.error){ console.error('pipeline', pipeRes.error); document.getElementById('timeline').innerHTML = `<div class="empty-state">Error: ${escapeHtml(pipeRes.error.message)}</div>`; return; }
-  pipeline = pipeRes.data || [];
-  batches = batchRes.error ? [] : (batchRes.data || []);
+  app.pipeline = pipeRes.data || [];
+  app.batches = batchRes.error ? [] : (batchRes.data || []);
   if (batchRes.error) console.warn('batches load failed (¿corriste production_batches_upgrade.sql?):', batchRes.error.message);
   renderPipeline();
   loadSupplierLink();
@@ -3490,9 +2598,9 @@ function nextBatchStageLabelFor(b){
 function renderSupplierScore(){
   const el = document.getElementById('supScore');
   if (!el) return;
-  if (!app.suppliers.length || !pipeline.length){ el.hidden = true; return; }
+  if (!app.suppliers.length || !app.pipeline.length){ el.hidden = true; return; }
   const rows = app.suppliers.map(sup => {
-    const refs = pipeline.filter(p => p.supplier_id === sup.id);
+    const refs = app.pipeline.filter(p => p.supplier_id === sup.id);
     if (!refs.length) return null;
     let timed = 0, onTime = 0, lateSum = 0, lateCount = 0, atRisk = 0;
     refs.forEach(p => {
@@ -3550,7 +2658,7 @@ document.getElementById('prodPhotoInput')?.addEventListener('change', async () =
     if (upErr) throw upErr;
     const { data: pub } = supabase.storage.from('calendar-photos').getPublicUrl(path);
     await supabase.from('product_pipeline').update({ photo_url: pub.publicUrl }).eq('id', id);
-    const e = pipeline.find(x => x.id === id); if (e) e.photo_url = pub.publicUrl;
+    const e = app.pipeline.find(x => x.id === id); if (e) e.photo_url = pub.publicUrl;
     renderPipeline();
   } catch(err){ alert('No se pudo subir la foto: ' + (err.message || err)); }
 });
@@ -3692,14 +2800,14 @@ function renderWeekRail(fBatches, fStandalone, variantsByBatch){
     b.disabled = true; b.textContent = 'Moviendo…';
     try {
       if (kind === 'batch'){
-        const bt = batches.find(x => x.id === id);
+        const bt = app.batches.find(x => x.id === id);
         const bOrig = bt && !bt.original_date ? bt.tentative_date : undefined;
         await supabase.from('production_batches').update({ tentative_date: nextMon, ...(bOrig ? { original_date: bOrig } : {}) }).eq('id', id);
         await supabase.from('product_pipeline').update({ tentative_date: nextMon }).eq('batch_id', id);
         if (bt){ bt.tentative_date = nextMon; if (bOrig) bt.original_date = bOrig; }
-        pipeline.forEach(e => { if (e.batch_id === id) e.tentative_date = nextMon; });
+        app.pipeline.forEach(e => { if (e.batch_id === id) e.tentative_date = nextMon; });
       } else {
-        const e = pipeline.find(x => x.id === id);
+        const e = app.pipeline.find(x => x.id === id);
         const eOrig = e && !e.original_date ? e.tentative_date : undefined;
         await supabase.from('product_pipeline').update({ tentative_date: nextMon, ...(eOrig ? { original_date: eOrig } : {}) }).eq('id', id);
         if (e){ e.tentative_date = nextMon; if (eOrig) e.original_date = eOrig; }
@@ -3724,8 +2832,8 @@ function renderPipeline(){
 
   // Filtrado por proveedor seleccionado ("Todos" = sin filtro)
   const filterSid = currentSupplierId;
-  const filteredBatches = filterSid ? batches.filter(b => b.supplier_id === filterSid) : batches.slice();
-  const filteredPipeline = filterSid ? pipeline.filter(e => e.supplier_id === filterSid) : pipeline.slice();
+  const filteredBatches = filterSid ? app.batches.filter(b => b.supplier_id === filterSid) : app.batches.slice();
+  const filteredPipeline = filterSid ? app.pipeline.filter(e => e.supplier_id === filterSid) : app.pipeline.slice();
   try { renderStageBoard(filteredBatches, filteredPipeline); } catch(e){ console.warn('tablero etapas', e); }
   try { renderVencidas(filteredPipeline); } catch(e){ console.warn('vencidas', e); }
 
@@ -3950,7 +3058,7 @@ function renderPipeline(){
     const key = b.getAttribute('data-bulk-stage');
     b.disabled = true; b.textContent = 'Guardando…';
     try {
-      const refs = pipeline.filter(p => p.batch_id === bid && !(p.stage === 'entrega' || p.status === 'llego'));
+      const refs = app.pipeline.filter(p => p.batch_id === bid && !(p.stage === 'entrega' || p.status === 'llego'));
       for (const p of refs){
         const hist = stampHist(p.stage_history, key);
         const { error } = await supabase.from('product_pipeline').update({ stage: key, stage_history: hist }).eq('id', p.id);
@@ -3980,7 +3088,7 @@ function renderPipeline(){
     ev.stopPropagation();
     const isUndo = b.hasAttribute('data-undo-entry');
     const id = b.getAttribute(isUndo ? 'data-undo-entry' : 'data-adv-entry');
-    const entry = pipeline.find(x => x.id === id);
+    const entry = app.pipeline.find(x => x.id === id);
     if (!entry) return;
     const stages = getFlowStages(entry);
     const idx = entry.stage ? stages.findIndex(x => x.key === entry.stage) : -1;
@@ -3999,7 +3107,7 @@ function renderPipeline(){
     ev.stopPropagation();
     const isUndo = b.hasAttribute('data-undo-batch');
     const id = b.getAttribute(isUndo ? 'data-undo-batch' : 'data-adv-batch');
-    const batch = batches.find(x => x.id === id);
+    const batch = app.batches.find(x => x.id === id);
     if (!batch) return;
     const bsup = app.suppliers.find(x => x.id === batch.supplier_id);
     const stages = (bsup && bsup.flow_type === 'simple') ? PROD_STAGES_SIMPLE : getBatchStages(batch.has_proceso);
@@ -4019,10 +3127,10 @@ function renderPipeline(){
       const vHist = stampHist(null, newStage === 'entrega' ? 'entrega' : 'none');
       if (newStage === 'entrega'){
         await supabase.from('product_pipeline').update({ stage: 'entrega' }).eq('batch_id', id);
-        pipeline.forEach(p => { if (p.batch_id === id){ p.stage = 'entrega'; } });
+        app.pipeline.forEach(p => { if (p.batch_id === id){ p.stage = 'entrega'; } });
       } else {
         await supabase.from('product_pipeline').update({ stage: null }).eq('batch_id', id).eq('stage', 'entrega');
-        pipeline.forEach(p => { if (p.batch_id === id && p.stage === 'entrega'){ p.stage = null; } });
+        app.pipeline.forEach(p => { if (p.batch_id === id && p.stage === 'entrega'){ p.stage = null; } });
       }
     }
     renderPipeline();
@@ -4062,7 +3170,7 @@ function sbCurrentOf(e){
 // Referencias vencidas (ciclo de vida): nada se borra, se decide
 function renderVencidas(fPipeline){
   const wrap = document.getElementById('sbVencWrap'), rail = document.getElementById('sbVenc'); if (!wrap) return;
-  const rows = (fPipeline || pipeline).filter(e => e.status === 'vencido').sort((a, b) => String(a.tentative_date).localeCompare(String(b.tentative_date)));
+  const rows = (fPipeline || app.pipeline).filter(e => e.status === 'vencido').sort((a, b) => String(a.tentative_date).localeCompare(String(b.tentative_date)));
   wrap.hidden = !rows.length; if (!rows.length) return;
   document.getElementById('sbVencMeta').textContent = `${rows.length}, ${rows.reduce((n, e) => n + (e.quantity || 0), 0).toLocaleString('es-CO')} unidades`;
   rail.innerHTML = rows.map(e => { const img = e.photo_url || findCatalogPhoto(e.product_name, e.product_gid); const sup = app.suppliers.find(s => s.id === e.supplier_id);
@@ -4085,7 +3193,7 @@ function renderStageBoard(fBatches, fPipeline){
   if (!board || !hero) return;
   const todayIso = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
   const since = new Date(Date.now() - 21 * 86400e3).toISOString();
-  const batchOf = id => (fBatches || batches).find(b => b.id === id) || null;
+  const batchOf = id => (fBatches || app.batches).find(b => b.id === id) || null;
   const items = [];
   (fPipeline || []).forEach(e => {
     if (e.status === 'cancelado') return;
@@ -4182,7 +3290,7 @@ function renderStageBoard(fBatches, fPipeline){
   }));
   board.querySelectorAll('[data-sb-adv]').forEach(b => b.addEventListener('click', async e => {
     e.stopPropagation();
-    const id = b.getAttribute('data-sb-adv'); const entry = pipeline.find(x => x.id === id); if (!entry) return;
+    const id = b.getAttribute('data-sb-adv'); const entry = app.pipeline.find(x => x.id === id); if (!entry) return;
     const stages = getFlowStages(entry);
     const idx = entry.stage ? stages.findIndex(x => x.key === entry.stage) : -1;
     const next = stages[idx + 1]; if (!next) return;
@@ -4196,13 +3304,13 @@ function renderStageBoard(fBatches, fPipeline){
 }
 
 async function togglePipelineStatus(id){
-  const e = pipeline.find(x => x.id === id);
+  const e = app.pipeline.find(x => x.id === id);
   if (!e) return;
   const next = e.status === 'llego' ? 'pendiente' : 'llego';
   await supabase.from('product_pipeline').update({ status: next }).eq('id', id);
 }
 async function deletePipeline(id){
-  const e = pipeline.find(x => x.id === id);
+  const e = app.pipeline.find(x => x.id === id);
   if (!e || !confirm(`¿Eliminar "${e.product_name}"?`)) return;
   await supabase.from('product_pipeline').delete().eq('id', id);
 }
@@ -4213,7 +3321,7 @@ let editingEntryId = null;
 
 function openEntryModal(id, prefill){
   editingEntryId = id || null;
-  const e = id ? pipeline.find(x => x.id === id) : null;
+  const e = id ? app.pipeline.find(x => x.id === id) : null;
   document.getElementById('entryModalTitle').textContent = e ? 'Editar entrada' : 'Agregar entrada';
   document.getElementById('entryProduct').value = e ? e.product_name : (prefill?.productName || '');
   document.getElementById('entryType').value = e ? e.entry_type : (prefill?.type || 'restock');
@@ -4305,13 +3413,13 @@ document.getElementById('entrySave').addEventListener('click', async () => {
   };
   let error;
   if (editingEntryId){
-    const prevE = pipeline.find(x => x.id === editingEntryId);
+    const prevE = app.pipeline.find(x => x.id === editingEntryId);
     if (prevE && !prevE.original_date && prevE.tentative_date && payload.tentative_date !== prevE.tentative_date){
       payload.original_date = prevE.tentative_date; // la promesa original no se pierde al reprogramar
     }
     ({ error } = await supabase.from('product_pipeline').update(payload).eq('id', editingEntryId));
     if (!error){
-      const prev = pipeline.find(x => x.id === editingEntryId);
+      const prev = app.pipeline.find(x => x.id === editingEntryId);
       selectedProdItem = prev && prev.batch_id ? { kind: 'batch', id: prev.batch_id } : { kind: 'entry', id: editingEntryId };
     }
   } else {
@@ -4329,7 +3437,7 @@ const batchModal = document.getElementById('batchModal');
 let editingBatchId = null;
 function openBatchModal(id, prefill){
   editingBatchId = id || null;
-  const b = id ? batches.find(x => x.id === id) : null;
+  const b = id ? app.batches.find(x => x.id === id) : null;
   document.getElementById('batchModalTitle').textContent = b ? 'Editar lote' : 'Nuevo lote';
   document.getElementById('batchName').value = b ? b.name : (prefill?.name || '');
   document.getElementById('batchQty').value = b && b.total_quantity ? b.total_quantity : (prefill?.totalQty || '');
@@ -4361,7 +3469,7 @@ document.getElementById('batchSave').addEventListener('click', async () => {
   };
   let error;
   if (editingBatchId){
-    const prevB = batches.find(x => x.id === editingBatchId);
+    const prevB = app.batches.find(x => x.id === editingBatchId);
     if (prevB && !prevB.original_date && prevB.tentative_date && payload.tentative_date !== prevB.tentative_date){
       payload.original_date = prevB.tentative_date;
     }
@@ -4378,7 +3486,7 @@ document.getElementById('batchSave').addEventListener('click', async () => {
   await loadPipeline(); // refrescá la timeline
 });
 async function deleteBatch(id){
-  const b = batches.find(x => x.id === id);
+  const b = app.batches.find(x => x.id === id);
   if (!b) return;
   if (!confirm(`¿Eliminar lote "${b.name}"? Las variantes quedan sin batch_id.`)) return;
   const { error } = await supabase.from('production_batches').delete().eq('id', id);
@@ -4391,7 +3499,7 @@ const variantModal = document.getElementById('variantModal');
 let variantBatchId = null;
 function openVariantModal(batchId){
   variantBatchId = batchId;
-  const b = batches.find(x => x.id === batchId);
+  const b = app.batches.find(x => x.id === batchId);
   document.getElementById('variantBatchName').textContent = b ? b.name : '—';
   document.getElementById('variantDesign').value = '';
   document.getElementById('variantQty').value = '';
@@ -4422,7 +3530,7 @@ document.getElementById('variantSave').addEventListener('click', async () => {
     const n = parseInt(input.value, 10);
     if (n > 0) sizeCurve[input.getAttribute('data-vsize')] = n;
   });
-  const b = batches.find(x => x.id === variantBatchId);
+  const b = app.batches.find(x => x.id === variantBatchId);
   const payload = {
     product_name: `${b ? b.name + ' · ' : ''}${design}`,
     design_name: design,
