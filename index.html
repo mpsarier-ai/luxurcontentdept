@@ -1159,6 +1159,63 @@ header,.hub-header{position:static !important;background:transparent !important;
 .act-card.dark{background:var(--black);color:var(--cream)}.act-card.dark span{color:rgba(237,235,230,.7)}
 .act-card.rosa{background:var(--rosa)}.act-card.rosa span{color:#5a3a40}
 a.act-card{text-decoration:none}
+.inv-tools{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+.inv-tools input{flex:1 1 160px;border:none;background:var(--paper);border-radius:999px;padding:10px 14px;font-size:13px;outline:none;box-shadow:0 1px 2px rgba(0,0,0,.05);font-family:'Poppins',sans-serif}
+.pill{border:none;background:var(--paper);border-radius:999px;padding:9px 13px;font-size:12px;font-weight:600;color:var(--black);box-shadow:0 1px 2px rgba(0,0,0,.05);cursor:pointer;font-family:'Poppins',sans-serif}
+.pill.on{background:var(--black);color:var(--cream)}
+.qtc{flex:0 0 auto;width:230px;border-radius:20px;background:var(--paper);padding:12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.04);border:none;text-align:left;color:var(--black);cursor:pointer}
+.qtc .hd{display:flex;gap:10px;align-items:center}
+.qtc .hd img,.qtc .hd .noimg{width:44px;height:58px;border-radius:10px;object-fit:cover;background:var(--cream-dark);flex:none}
+.qtc .t{font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qtc .n{font-family:'Poppins',sans-serif;font-weight:300;font-size:22px;letter-spacing:-.02em;line-height:1}
+.qtc .n small{font-size:10px;color:var(--grey);font-weight:400;margin-left:3px}
+.qtc .rows{display:flex;flex-direction:column;gap:3px}
+.qtc .row{display:grid;grid-template-columns:28px 1fr 1fr;align-items:center;font-size:11px;border-radius:8px;padding:3px 6px;background:var(--cream)}
+.qtc .row b{font-family:'Poppins',sans-serif;font-weight:600;font-size:10px}
+.qtc .row span{color:var(--grey)}.qtc .row span i{font-style:normal;color:var(--black);font-weight:500}
+.qtc .row.low{background:#f2dad8}.qtc .row.low span{color:#8f2f2a}.qtc .row.low span i{color:#8f2f2a}
+.qtc .row.odd{background:#f3ead3}
+.qtc .w{font-size:10.5px;color:var(--red-out);font-weight:500}
+.inc{flex:0 0 auto;width:200px;border-radius:20px;background:var(--paper);padding:12px;display:flex;flex-direction:column;gap:5px;box-shadow:0 1px 2px rgba(0,0,0,.04);border:none;text-align:left;color:var(--black);cursor:pointer;position:relative}
+.inc .k{font-family:'Poppins',sans-serif;font-weight:600;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--rosa-deep)}
+.inc .hd{display:flex;gap:10px;align-items:center}
+.inc .hd img,.inc .hd .gl{width:44px;height:44px;border-radius:12px;object-fit:cover;background:var(--cream-dark);flex:none;display:flex;align-items:center;justify-content:center;font-family:'Poppins',sans-serif;font-weight:300;font-size:20px;color:var(--rosa-deep)}
+.inc .t{font-family:'Poppins',sans-serif;font-weight:500;font-size:13px;line-height:1.25}
+.inc .n{font-family:'Poppins',sans-serif;font-weight:300;font-size:26px;letter-spacing:-.02em;line-height:1}
+.inc .n small{font-size:10px;color:var(--grey);font-weight:400;margin-left:3px}
+.inc .s{font-size:11px;color:var(--grey);line-height:1.3}
+.inc .al{font-size:11px;font-weight:600;color:var(--red-out)}
+.inc.ok .al{color:var(--green-ok)}
+.inc.pedir{outline:2px solid var(--rosa-deep);outline-offset:-2px}
+.inc.add{align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);box-shadow:none;min-height:120px;color:var(--grey);font-weight:500;font-size:13px}
+.in-sup{border-radius:16px;background:var(--paper);padding:12px;margin-bottom:8px}
+.in-sup .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.in-sup .h b{font-family:'Poppins',sans-serif;font-weight:600;font-size:13px}
+.in-sup .h span{font-size:11px;color:var(--grey)}
+.in-sup .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.in-sup .g div{background:var(--cream);border-radius:10px;padding:6px 4px;text-align:center}
+.in-sup .g b{display:block;font-family:'Poppins',sans-serif;font-weight:300;font-size:18px;letter-spacing:-.02em;line-height:1.1}
+.in-sup .g small{font-size:9px;color:var(--grey);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.in-sup .g div.bad b{color:var(--red-out)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:none;background:var(--paper);border-radius:999px;padding:8px 13px;font-size:12.5px;font-weight:500;color:var(--grey);box-shadow:0 1px 2px rgba(0,0,0,.05);cursor:pointer;font-family:'Poppins',sans-serif}
+.chips button.on{background:var(--black);color:var(--cream)}
+.sh-inp{width:100%;border:none;background:var(--paper);border-radius:14px;padding:11px 13px;font-size:14px;outline:none;box-shadow:0 1px 2px rgba(0,0,0,.05);font-family:'Poppins',sans-serif;margin-bottom:8px}
+.sh-inp:focus{box-shadow:0 0 0 2px var(--rosa)}
+.sh-lbl{font-family:'Poppins',sans-serif;font-weight:600;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--grey);margin:10px 0 6px}
+.sh-btn{border:none;border-radius:999px;padding:12px 18px;font-size:13.5px;font-weight:600;background:var(--paper);color:var(--black);box-shadow:0 1px 2px rgba(0,0,0,.05);cursor:pointer;font-family:'Poppins',sans-serif}
+.sh-btn.primary{background:var(--black);color:var(--cream);flex:1}.sh-btn.rosa{background:var(--rosa-deep);color:#fff}
+.sh-btn:disabled{opacity:.5}
+.sh-acts{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.sh-err{font-size:12px;color:var(--red-out);min-height:16px;margin-top:6px}
+.qty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin:4px 0}
+.qty-grid label{display:flex;flex-direction:column;gap:4px;background:var(--paper);border-radius:14px;padding:8px 8px 6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.qty-grid b{font-family:'Poppins',sans-serif;font-size:11px;font-weight:600;text-align:center}.qty-grid small{font-size:9.5px;color:var(--grey);text-align:center}
+.qty-grid input{width:100%;border:none;background:var(--cream);border-radius:10px;padding:8px 4px;text-align:center;font-size:16px;font-weight:500;outline:none;font-family:'Poppins',sans-serif}
+.mvl{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-size:12px}
+.mvl b{font-family:'Poppins',sans-serif;font-weight:300;font-size:18px;letter-spacing:-.02em;min-width:52px}
+.mvl .in b{color:var(--green-ok)}.mvl .out b{color:var(--rosa-deep)}
+.mvl small{display:block;color:var(--grey);font-size:10.5px}
 .shp{flex:0 0 auto;width:178px;border:none;border-radius:20px;background:var(--paper);text-align:left;color:var(--black);padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.04);position:relative}
 .shp .im{height:110px;background:var(--cream-dark);position:relative}
 .shp .im img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1552,6 +1609,7 @@ a.act-card{text-decoration:none}
       <button data-tab="plan">Plan</button>
       <button data-tab="lotes">Lotes</button>
       <button data-tab="proveedores">Proveedores</button>
+      <button data-tab="insumos">Insumos</button>
     </div>
     <!-- Selector de proveedor (chips): filtra Tablero, Lotes y el link del proveedor -->
     <div class="supplier-chips" id="supplierChips"></div>
@@ -1619,6 +1677,23 @@ a.act-card{text-decoration:none}
       </span>
     </h2>
     <div class="timeline" id="timeline"><div class="empty-state">Cargando…</div></div>
+    </div>
+    <div data-panel="pr:insumos" hidden>
+      <div class="sec-hero" id="inHero"><div class="k">Insumos para los talleres</div><p class="say">Cargando insumos…</p></div>
+      <div class="rail">
+        <button class="act-card dark" id="inBuyBtn"><b>Llegó compra</b><span>Entró insumo a LUXUR</span></button>
+        <button class="act-card rosa" id="inDeliverBtn"><b>Entregar a un taller</b><span>Sale de LUXUR hacia el proveedor</span></button>
+        <button class="act-card" id="inNewBtn"><b>Nuevo insumo</b><span>Un diseño de garra u otro insumo</span></button>
+      </div>
+      <div class="eyebrow"><span>Hay que pedir</span><span id="inOrderMeta"></span></div>
+      <div class="rail" id="inOrderRail"></div>
+      <div class="eyebrow"><span>Lo que tenemos en LUXUR</span></div>
+      <div class="rail" id="inItems"></div>
+      <p class="rail-hint">Toca un insumo para ver qué tiene cada taller, qué le falta y el historial</p>
+      <div class="eyebrow"><span>Por taller</span></div>
+      <div class="rail" id="inSuppliers"></div>
+      <p class="rail-hint" id="inGarraHint"></p>
+      <div class="need-sheet" id="inSheet"><div class="bg" data-in-close></div><div class="pn" id="inSheetBody"></div></div>
     </div>
   </section>
 
@@ -1732,12 +1807,23 @@ a.act-card{text-decoration:none}
       <a class="act-card rosa" href="bodega.html"><b>Ver la bodega en 3D</b><span>La casa y la tienda: envía cajas y confirma lo que llega</span></a>
       <button class="act-card" id="bdReceiveBtn"><b>Recibir lote</b><span>Llega producción a la casa y, si quieres, suma en Shopify Medellín</span></button>
       <button class="act-card dark" id="bdMoveBtn"><b>Trasladar a tienda</b><span>Sale de la casa a la tienda, Shopify no cambia</span></button>
+      <button class="act-card" id="bdReturnBtn"><b>Devolver a la casa</b><span>Vuelve de la tienda a la casa</span></button>
     </div>
     <div class="sub-tabs" data-tabs="bd">
-      <button class="on" data-tab="casa">En casa</button>
+      <button class="on" data-tab="cantidades">Cantidades</button>
+      <button data-tab="casa">En casa</button>
       <button data-tab="historial">Movimientos</button>
     </div>
-    <div data-panel="bd:casa">
+    <div data-panel="bd:cantidades">
+      <div class="inv-tools"><input type="text" id="qtSearch" placeholder="Buscar una referencia…"><button class="pill" id="qtCountBtn">Contar la casa</button></div>
+      <div class="eyebrow"><span>Hay que bajar a la tienda</span><span id="qtLowMeta"></span></div>
+      <div class="rail" id="qtLow"></div>
+      <div class="eyebrow"><span>Casa y tienda por referencia</span><span id="qtMeta"></span></div>
+      <div class="rail" id="qtAll"></div>
+      <p class="rail-hint" id="qtHint">Shopify Medellín es casa más tienda. La tienda se calcula como Medellín menos lo que hay en la casa</p>
+      <div class="need-sheet" id="qtSheet"><div class="bg" data-qt-close></div><div class="pn" id="qtSheetBody"></div></div>
+    </div>
+    <div data-panel="bd:casa" hidden>
       <div class="rail" id="bdList"><div class="empty-state">Cargando…</div></div>
       <p class="rail-hint">Shopify solo conoce LUXUR Medellín, que es casa más tienda</p>
     </div>
@@ -2012,6 +2098,9 @@ a.act-card{text-decoration:none}
       <input type="checkbox" id="entryHasProceso" checked>
       <span>Pasa por <b>Proceso</b> (bordado / estampado)</span>
     </label>
+
+    <label>Garra que lleva este jean</label>
+    <select id="entryGarra"><option value="">Sin garra</option></select>
 
     <label>Costo unitario (COP · opcional, override del proveedor)</label>
     <input type="number" id="entryCost" placeholder="ej: 30000" min="0" step="500">
@@ -2848,11 +2937,90 @@ document.addEventListener('click', e => {
 // hay en Shopify Medellín es casa + tienda. Aquí se lleva el libro de la casa.
 const BODEGA_FN = SUPABASE_URL + '/functions/v1/bodega-shopify';
 async function loadBodega(){
-  const { data, error } = await supabase.from('bodega_moves').select('*').order('created_at', { ascending: false }).limit(500);
+  const [{ data, error }, med] = await Promise.all([
+    supabase.from('bodega_moves').select('*').order('created_at', { ascending: false }).limit(2000),
+    supabase.from('medellin_stock').select('*')
+  ]);
   if (error){ console.warn('bodega:', error.message); return; }
   bodega = data || [];
-  renderBodega();
+  medellin = med.data || [];
+  renderBodega(); renderQuantities();
 }
+let medellin = [];   // snapshot de Shopify Medellín por talla (casa + tienda)
+function tiendaOf(gid, size){
+  const m = medellin.find(x => x.product_gid === gid && x.size === size); if (!m) return null;
+  const c = bodegaStock().find(x => x.gid === gid && x.size === size);
+  return m.available - ((c && c.casa) || 0);
+}
+// ═══ Bodega · cantidades casa vs tienda ═══
+function quantityRows(){
+  const stock = bodegaStock();
+  const byProd = new Map();
+  for (const m of medellin){
+    const e = byProd.get(m.product_gid) || { gid: m.product_gid, title: m.title, image: m.image, sizes: [], casa: 0, tienda: 0, med: 0, low: 0, odd: 0 };
+    const c = stock.find(x => x.gid === m.product_gid && x.size === m.size); const casa = (c && c.casa) || 0;
+    const tienda = m.available - casa;
+    e.sizes.push({ size: m.size, casa, tienda, med: m.available, low: tienda <= 0 && casa > 0, odd: casa > m.available });
+    e.casa += casa; e.tienda += tienda; e.med += m.available; if (tienda <= 0 && casa > 0) e.low++; if (casa > m.available) e.odd++;
+    byProd.set(m.product_gid, e);
+  }
+  // referencias con casa pero que no están en Medellín
+  for (const s of stock){ if (s.casa > 0 && !byProd.has(s.gid)){ const e = byProd.get(s.gid) || { gid: s.gid, title: s.title, image: (catalog.find(c => c.gid === s.gid) || {}).image, sizes: [], casa: 0, tienda: 0, med: 0, low: 0, odd: 1 }; e.sizes.push({ size: s.size, casa: s.casa, tienda: 0, med: 0, low: false, odd: true }); e.casa += s.casa; byProd.set(s.gid, e); } }
+  return [...byProd.values()].map(p => { p.sizes.sort((a, b) => sizeOrderIndex(a.size) - sizeOrderIndex(b.size)); return p; });
+}
+function qtCard(p){
+  return `<button class="qtc" data-qt="${escapeHtml(p.gid)}">
+    <div class="hd">${p.image ? `<img src="${escapeHtml(p.image)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}<div style="min-width:0"><div class="n">${p.casa}<small>casa</small> <span style="color:var(--line)">/</span> ${p.tienda}<small>tienda</small></div><div class="t">${escapeHtml(shortNameFa(p.title))}</div></div></div>
+    <div class="rows">${p.sizes.map(s => `<div class="row ${s.low ? 'low' : s.odd ? 'odd' : ''}"><b>${escapeHtml(s.size)}</b><span><i>${s.casa}</i> casa</span><span><i>${s.tienda}</i> tienda</span></div>`).join('')}</div>
+    ${p.low ? `<div class="w">${p.low === 1 ? 'Una talla' : p.low + ' tallas'} en cero en la tienda y hay en casa</div>` : p.odd ? '<div class="w" style="color:#8a6d20">La casa tiene más que Medellín, revisar conteo</div>' : ''}
+  </button>`;
+}
+function renderQuantities(){
+  const all = document.getElementById('qtAll'), low = document.getElementById('qtLow'); if (!all) return;
+  const q = (document.getElementById('qtSearch').value || '').trim().toLowerCase();
+  let rows = quantityRows();
+  if (q) rows = rows.filter(p => (p.title || '').toLowerCase().includes(q));
+  const lows = rows.filter(p => p.low > 0).sort((a, b) => b.low - a.low);
+  document.getElementById('qtLowMeta').textContent = lows.length ? `${lows.length}` : 'nada pendiente';
+  low.innerHTML = lows.length ? lows.slice(0, 20).map(qtCard).join('') : `<div class="fa-empty" style="flex:1 0 100%">${medellin.length ? 'La tienda tiene de todo lo que hay en la casa' : 'Todavía no hay foto de Shopify Medellín'}</div>`;
+  const rest = rows.filter(p => p.med > 0 || p.casa > 0).sort((a, b) => (b.casa - a.casa) || (b.med - a.med));
+  document.getElementById('qtMeta').textContent = `${rest.length} referencias`;
+  const lim = window.__qtAll ? 400 : 24;
+  all.innerHTML = rest.slice(0, lim).map(qtCard).join('') + (rest.length > lim ? `<button class="qtc" id="qtMore" style="align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);box-shadow:none;color:var(--grey)">${rest.length - lim} más</button>` : '') || '<div class="fa-empty" style="flex:1 0 100%">Sin referencias</div>';
+  const upd = medellin.length ? medellin.reduce((m, x) => x.updated_at > m ? x.updated_at : m, '') : '';
+  document.getElementById('qtHint').textContent = upd ? `Shopify Medellín es casa más tienda, foto de las ${new Date(upd).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}. Toca una referencia para contar, trasladar o devolver` : 'Shopify Medellín es casa más tienda. La tienda se calcula como Medellín menos lo que hay en la casa';
+  document.querySelectorAll('[data-qt]').forEach(b => b.addEventListener('click', () => openQtSheet(b.getAttribute('data-qt'))));
+  const more = document.getElementById('qtMore'); if (more) more.addEventListener('click', () => { window.__qtAll = true; renderQuantities(); });
+}
+function openQtSheet(gid){
+  const p = quantityRows().find(x => x.gid === gid); if (!p) return;
+  const body = document.getElementById('qtSheetBody');
+  body.innerHTML = `<div class="gr"></div>
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${p.image ? `<img src="${escapeHtml(p.image)}" alt="" style="width:72px;height:96px;border-radius:14px;object-fit:cover;flex:none">` : ''}<div><h3>${escapeHtml(shortNameFa(p.title))}</h3><div class="sub" style="margin:0">${p.casa} en casa, ${p.tienda} en tienda, ${p.med} en Shopify Medellín</div></div></div>
+    <div class="sh-lbl">Cuántas hay en la casa (conteo)</div>
+    <div class="qty-grid">${p.sizes.map(s => `<label><b>${escapeHtml(s.size)}</b><input type="number" inputmode="numeric" min="0" value="${s.casa}" data-qt-size="${escapeHtml(s.size)}" data-qt-prev="${s.casa}"><small>tienda ${s.tienda}</small></label>`).join('')}</div>
+    <div class="sh-err" id="qtErr"></div>
+    <div class="sh-acts"><button class="sh-btn primary" id="qtSaveCount">Guardar conteo</button></div>
+    <div class="sh-acts" style="margin-top:8px"><button class="sh-btn" data-qt-act="traslado">Trasladar a tienda</button><button class="sh-btn" data-qt-act="devolucion">Devolver a casa</button><button class="sh-btn" data-qt-act="recepcion">Recibir lote</button></div>`;
+  body.querySelectorAll('[data-qt-act]').forEach(b => b.addEventListener('click', () => { document.getElementById('qtSheet').classList.remove('on'); openBodegaModal(b.getAttribute('data-qt-act'), p.title); }));
+  document.getElementById('qtSaveCount').addEventListener('click', async () => {
+    const err = document.getElementById('qtErr'); err.textContent = '';
+    const rows = [...body.querySelectorAll('[data-qt-size]')].map(i => ({ size: i.getAttribute('data-qt-size'), now: parseInt(i.value, 10) || 0, prev: parseInt(i.getAttribute('data-qt-prev'), 10) || 0 })).filter(r => r.now !== r.prev)
+      .map(r => ({ kind: 'ajuste', product_gid: p.gid, product_title: p.title, size: r.size, qty: Math.abs(r.now - r.prev), from_loc: r.now > r.prev ? 'conteo' : 'casa', to_loc: r.now > r.prev ? 'casa' : 'conteo', note: `Conteo: de ${r.prev} a ${r.now}`, created_by: canonicalEmail(user.email) }));
+    if (!rows.length){ err.textContent = 'No cambió ninguna talla.'; return; }
+    const btn = document.getElementById('qtSaveCount'); btn.disabled = true; btn.textContent = 'Guardando…';
+    const { error } = await supabase.from('bodega_moves').insert(rows);
+    btn.disabled = false; btn.textContent = 'Guardar conteo';
+    if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
+    document.getElementById('qtSheet').classList.remove('on'); await loadBodega();
+  });
+  document.getElementById('qtSheet').classList.add('on');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-qt-close]')) document.getElementById('qtSheet')?.classList.remove('on');
+  if (e.target.id === 'qtCountBtn'){ const s = document.getElementById('qtSearch'); s.placeholder = 'Escribe la referencia y toca su tarjeta para contarla'; s.focus(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'qtSearch') renderQuantities(); });
 function bodegaStock(){
   const m = new Map();
   for (const r of bodega){
@@ -2912,10 +3080,10 @@ function renderBodega(){
 }
 async function openBodegaModal(kind, presetTitle){
   bdKind = kind; bdSelected = null; bdMedellin = null;
-  document.getElementById('bdModalTitle').textContent = kind === 'recepcion' ? 'Recibir lote' : 'Trasladar a tienda';
+  document.getElementById('bdModalTitle').textContent = kind === 'recepcion' ? 'Recibir lote' : kind === 'devolucion' ? 'Devolver a la casa' : 'Trasladar a tienda';
   document.getElementById('bdModalHelp').textContent = kind === 'recepcion'
     ? 'Llega producción a la casa. Se suma en la casa y, si quieres, también en Shopify Medellín.'
-    : 'Sale de la casa hacia la tienda. Shopify no cambia: Medellín ya lo tenía.';
+    : kind === 'devolucion' ? 'Vuelve de la tienda a la casa. Shopify no cambia.' : 'Sale de la casa hacia la tienda. Shopify no cambia: Medellín ya lo tenía.';
   document.getElementById('bdBatchLabel').hidden = kind !== 'recepcion';
   document.getElementById('bdBatch').hidden = kind !== 'recepcion';
   document.getElementById('bdSyncLabel').hidden = kind !== 'recepcion';
@@ -2934,7 +3102,7 @@ async function bodegaPickProduct(title){
   const casa = bodegaStock().filter(x => (x.gid || x.title) === (p.gid || p.title));
   const casaOf = sz => (casa.find(x => x.size === sz) || {}).casa || 0;
   const sizes = [...(p.sizes || [])].sort((a, b) => sizeOrderIndex(a.size) - sizeOrderIndex(b.size));
-  box.innerHTML = sizes.map(x => `<label class="bd-sz"><b>${escapeHtml(x.size)}</b><small>${bdKind === 'traslado' ? casaOf(x.size) + ' en casa' : 'casa ' + casaOf(x.size)}</small><input type="number" inputmode="numeric" min="0" ${bdKind === 'traslado' ? 'max="' + casaOf(x.size) + '"' : ''} placeholder="0" data-bd-size="${escapeHtml(x.size)}"></label>`).join('');
+  box.innerHTML = sizes.map(x => `<label class="bd-sz"><b>${escapeHtml(x.size)}</b><small>${bdKind === 'traslado' ? casaOf(x.size) + ' en casa' : bdKind === 'devolucion' ? tiendaOf(p.gid, x.size) + ' en tienda' : 'casa ' + casaOf(x.size)}</small><input type="number" inputmode="numeric" min="0" ${bdKind === 'traslado' ? 'max="' + casaOf(x.size) + '"' : ''} placeholder="0" data-bd-size="${escapeHtml(x.size)}"></label>`).join('');
   hint.textContent = 'consultando Shopify Medellín…';
   try {
     const r = await fetch(BODEGA_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stock', product_gid: p.gid }) });
@@ -2967,7 +3135,7 @@ async function saveBodegaMove(){
       } catch(e){ serr = String(e); }
     }
     rows.push({ kind: bdKind, product_gid: bdSelected.gid, product_title: bdSelected.title, size: l.size, qty: l.qty,
-      from_loc: bdKind === 'recepcion' ? 'proveedor' : 'casa', to_loc: bdKind === 'recepcion' ? 'casa' : 'tienda',
+      from_loc: bdKind === 'recepcion' ? 'proveedor' : bdKind === 'devolucion' ? 'tienda' : 'casa', to_loc: bdKind === 'traslado' ? 'tienda' : 'casa',
       batch_name: batch, shopify_synced: synced, shopify_error: serr, created_by: canonicalEmail(user.email) });
   }
   const { error } = await supabase.from('bodega_moves').insert(rows);
@@ -2983,6 +3151,7 @@ async function saveBodegaMove(){
 document.addEventListener('click', e => {
   if (e.target.id === 'bdReceiveBtn') return openBodegaModal('recepcion');
   if (e.target.id === 'bdMoveBtn') return openBodegaModal('traslado');
+  if (e.target.id === 'bdReturnBtn') return openBodegaModal('devolucion');
   if (e.target.id === 'bdSave') return saveBodegaMove();
 });
 document.addEventListener('change', e => { if (e.target.id === 'bdProduct') bodegaPickProduct(e.target.value); });
@@ -4580,7 +4749,173 @@ async function loadPipeline(){
   renderPipeline();
   loadSupplierLink();
   loadNeedPlan().then(renderNeed).catch(e => console.warn('need', e));
+  loadSupplies().catch(e => console.warn('insumos', e));
 }
+
+// ═══ Insumos · garras, botones, taches, etiquetas, marquillas ═══
+let supplyItems = [], supplyMoves = [];
+const SUPPLY_KIND = { garra: 'Garra', boton: 'Botones', tache: 'Taches', etiqueta: 'Etiqueta', marquilla: 'Marquilla' };
+const SUPPLY_GLYPH = { garra: 'G', boton: 'B', tache: 'T', etiqueta: 'E', marquilla: 'M' };
+const CONSUMED_STAGES = ['proceso', 'lavanderia', 'terminacion', 'entrega'];
+async function loadSupplies(){
+  const [it, mv] = await Promise.all([
+    supabase.from('supply_items').select('*').order('kind').order('name'),
+    supabase.from('supply_moves').select('*').order('created_at', { ascending: false }).limit(3000)
+  ]);
+  if (it.error){ console.warn('supply_items', it.error.message); return; }
+  supplyItems = it.data || []; supplyMoves = mv.data || [];
+  renderSupplies();
+}
+// ¿el insumo aplica a esta referencia?
+function supplyApplies(item, e){
+  if (item.kind === 'garra') return e.garra_id === item.id;
+  if (item.kind === 'tache') return !item.only_supplier_id || item.only_supplier_id === e.supplier_id;
+  return true;
+}
+// referencias abiertas que todavía no han consumido insumos (antes de proceso)
+function pendingEntries(){
+  return pipeline.filter(e => e.status === 'pendiente' && (e.quantity || 0) > 0).filter(e => {
+    if (CONSUMED_STAGES.includes(e.stage)) return false;
+    const b = e.batch_id ? batches.find(x => x.id === e.batch_id) : null;
+    if (b && CONSUMED_STAGES.includes(b.batch_stage)) return false;
+    return !supplyMoves.some(m => m.kind === 'consumo' && m.pipeline_id === e.id);
+  });
+}
+function supplyStock(item){
+  return supplyMoves.filter(m => m.item_id === item.id).reduce((n, m) => n + (m.kind === 'compra' || m.kind === 'devolucion' ? m.qty : m.kind === 'entrega' ? -m.qty : m.kind === 'ajuste' ? m.qty : 0), 0);
+}
+function supplyBySupplier(item){
+  return suppliers.map(s => {
+    const mv = supplyMoves.filter(m => m.item_id === item.id && m.supplier_id === s.id);
+    const entregado = mv.filter(m => m.kind === 'entrega').reduce((n, m) => n + m.qty, 0);
+    const devuelto = mv.filter(m => m.kind === 'devolucion').reduce((n, m) => n + m.qty, 0);
+    const consumido = mv.filter(m => m.kind === 'consumo').reduce((n, m) => n + m.qty, 0);
+    const tiene = entregado - devuelto - consumido;
+    const refs = pendingEntries().filter(e => e.supplier_id === s.id && supplyApplies(item, e));
+    const necesita = refs.reduce((n, e) => n + e.quantity * (item.per_jean || 1), 0);
+    const aplica = item.kind !== 'tache' || !item.only_supplier_id || item.only_supplier_id === s.id;
+    return { s, entregado, devuelto, consumido, tiene, necesita, falta: Math.max(0, necesita - tiene), refs: refs.length, aplica };
+  }).filter(x => x.aplica);
+}
+function supplyOrder(item){
+  const falta = supplyBySupplier(item).reduce((n, x) => n + x.falta, 0);
+  const stock = supplyStock(item);
+  return { falta, stock, pedir: Math.max(0, falta + (item.reorder_point || 0) - stock) };
+}
+function supplyCard(item){
+  const o = supplyOrder(item); const sup = supplyBySupplier(item).filter(x => x.falta > 0);
+  const line = sup.length ? 'Falta entregar: ' + sup.map(x => `${escapeHtml(x.s.name)} ${x.falta.toLocaleString('es-CO')}`).join(', ') : 'Los talleres tienen lo que necesitan';
+  return `<button class="inc ${o.pedir > 0 ? 'pedir' : 'ok'}" data-in-item="${item.id}">
+    <div class="k">${SUPPLY_KIND[item.kind] || item.kind}</div>
+    <div class="hd">${item.photo_url ? `<img src="${escapeHtml(item.photo_url)}" alt="" loading="lazy">` : `<span class="gl">${SUPPLY_GLYPH[item.kind] || '?'}</span>`}<div style="min-width:0"><div class="n">${o.stock.toLocaleString('es-CO')}<small>en LUXUR</small></div><div class="t">${escapeHtml(item.name)}</div></div></div>
+    <div class="s">${line}</div>
+    <div class="al">${o.pedir > 0 ? `Pedir ${o.pedir.toLocaleString('es-CO')}${item.vendor ? ' a ' + escapeHtml(item.vendor) : ''}` : 'Alcanza'}</div>
+  </button>`;
+}
+function renderSupplies(){
+  const hero = document.getElementById('inHero'); if (!hero) return;
+  const items = supplyItems.filter(i => i.active);
+  const orders = items.map(i => ({ i, ...supplyOrder(i) })).filter(x => x.pedir > 0).sort((a, b) => b.pedir - a.pedir);
+  const faltan = items.map(i => ({ i, f: supplyBySupplier(i).reduce((n, x) => n + x.falta, 0) })).filter(x => x.f > 0);
+  const pend = pendingEntries(); const units = pend.reduce((n, e) => n + e.quantity, 0);
+  const sinGarra = pend.filter(e => !e.garra_id);
+  let s = units ? `Hay <b>${units.toLocaleString('es-CO')}</b> jeans por confeccionar en <b>${pend.length}</b> referencias.` : 'No hay referencias esperando insumos.';
+  if (faltan.length) s += ` A los talleres les falta <em>${faltan.map(x => x.i.name).slice(0, 3).join(', ')}${faltan.length > 3 ? ' y más' : ''}</em>.`;
+  else if (units) s += ' Los talleres tienen todo lo que necesitan.';
+  if (orders.length) s += ` Toca pedir <b>${orders.length === 1 ? 'un insumo' : orders.length + ' insumos'}</b>.`;
+  hero.innerHTML = `<div class="k">Insumos para los talleres</div><p class="say">${s}</p>`;
+  const or = document.getElementById('inOrderRail');
+  document.getElementById('inOrderMeta').textContent = orders.length ? `${orders.length}` : 'nada';
+  or.innerHTML = orders.length ? orders.map(x => `<button class="inc pedir" data-in-item="${x.i.id}"><div class="k">${SUPPLY_KIND[x.i.kind]}</div><div class="hd"><div><div class="n">${x.pedir.toLocaleString('es-CO')}<small>por pedir</small></div><div class="t">${escapeHtml(x.i.name)}</div></div></div><div class="s">${x.i.vendor ? 'A ' + escapeHtml(x.i.vendor) + ', ' : ''}tarda ${x.i.lead_days || 15} días${x.i.min_order ? ', mínimo ' + x.i.min_order.toLocaleString('es-CO') : ''}. Faltan ${x.falta.toLocaleString('es-CO')} en talleres y hay ${x.stock.toLocaleString('es-CO')} en LUXUR</div></button>`).join('') : '<div class="fa-empty" style="flex:1 0 100%">No hay que pedir nada por ahora</div>';
+  document.getElementById('inItems').innerHTML = items.map(supplyCard).join('') + '<button class="inc add" id="inNewInline">+ Nuevo insumo</button>';
+  const sr = document.getElementById('inSuppliers');
+  sr.innerHTML = suppliers.map(sp => {
+    const refs = pend.filter(e => e.supplier_id === sp.id); const u = refs.reduce((n, e) => n + e.quantity, 0);
+    const falt = items.map(i => ({ i, x: supplyBySupplier(i).find(y => y.s.id === sp.id) })).filter(z => z.x && z.x.falta > 0);
+    return `<div class="inc ${falt.length ? '' : 'ok'}" style="cursor:default"><div class="k">Taller</div><div class="hd"><div><div class="n">${u.toLocaleString('es-CO')}<small>jeans por confeccionar</small></div><div class="t">${escapeHtml(sp.name)}</div></div></div><div class="s">${refs.length} ${refs.length === 1 ? 'referencia' : 'referencias'} abiertas</div><div class="al">${falt.length ? 'Le falta ' + falt.map(z => `${escapeHtml(z.i.name)} ${z.x.falta.toLocaleString('es-CO')}`).join(', ') : 'Tiene todo'}</div></div>`;
+  }).join('');
+  document.getElementById('inGarraHint').textContent = sinGarra.length ? `${sinGarra.length} ${sinGarra.length === 1 ? 'referencia abierta no tiene' : 'referencias abiertas no tienen'} garra asignada: ábrelas en Lotes y elige la garra para que cuente aquí` : '';
+  document.querySelectorAll('[data-in-item]').forEach(b => b.addEventListener('click', () => openSupplySheet(b.getAttribute('data-in-item'))));
+  const nw = document.getElementById('inNewInline'); if (nw) nw.addEventListener('click', () => openSupplyForm(null));
+}
+function inSheet(html){ const sh = document.getElementById('inSheet'); document.getElementById('inSheetBody').innerHTML = '<div class="gr"></div>' + html; sh.classList.add('on'); return sh; }
+function closeInSheet(){ document.getElementById('inSheet').classList.remove('on'); }
+function openSupplySheet(id){
+  const item = supplyItems.find(x => x.id === id); if (!item) return;
+  const o = supplyOrder(item); const rows = supplyBySupplier(item);
+  const hist = supplyMoves.filter(m => m.item_id === id).slice(0, 30);
+  const sh = inSheet(`<div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${item.photo_url ? `<img src="${escapeHtml(item.photo_url)}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover;flex:none">` : `<span class="gl" style="width:64px;height:64px;border-radius:16px;background:var(--cream-dark);display:flex;align-items:center;justify-content:center;font-family:Poppins;font-weight:300;font-size:26px;color:var(--rosa-deep);flex:none">${SUPPLY_GLYPH[item.kind]}</span>`}
+      <div><div class="sh-lbl" style="margin:0 0 2px">${SUPPLY_KIND[item.kind]}, ${item.per_jean} por jean</div><h3>${escapeHtml(item.name)}</h3><div class="sub" style="margin:0">${o.stock.toLocaleString('es-CO')} en LUXUR${o.pedir > 0 ? `, <b style="color:var(--red-out)">pedir ${o.pedir.toLocaleString('es-CO')}</b>` : ', alcanza'}${item.vendor ? '. Lo hace ' + escapeHtml(item.vendor) : ''}</div></div></div>
+    <div class="sh-acts" style="margin:0 0 14px"><button class="sh-btn rosa" data-in-act="entrega">Entregar a taller</button><button class="sh-btn" data-in-act="compra">Llegó compra</button><button class="sh-btn" data-in-act="ajuste">Ajustar</button><button class="sh-btn" data-in-act="edit">Editar</button></div>
+    <div class="sh-lbl">Por taller</div>
+    ${rows.map(x => `<div class="in-sup"><div class="h"><b>${escapeHtml(x.s.name)}</b><span>${x.refs} ${x.refs === 1 ? 'referencia' : 'referencias'} por confeccionar</span></div>
+      <div class="g"><div><b>${x.entregado.toLocaleString('es-CO')}</b><small>entregado</small></div><div><b>${x.consumido.toLocaleString('es-CO')}</b><small>usado</small></div><div><b>${x.tiene.toLocaleString('es-CO')}</b><small>tiene</small></div><div class="${x.falta > 0 ? 'bad' : ''}"><b>${x.falta > 0 ? x.falta.toLocaleString('es-CO') : 'ok'}</b><small>${x.falta > 0 ? 'le falta' : 'necesita ' + x.necesita.toLocaleString('es-CO')}</small></div></div></div>`).join('')}
+    <div class="sh-lbl">Historial</div>
+    ${hist.length ? hist.map(m => { const sp = suppliers.find(s => s.id === m.supplier_id); const inn = m.kind === 'compra' || m.kind === 'devolucion' || (m.kind === 'ajuste' && m.qty > 0);
+      return `<div class="mvl ${inn ? 'in' : 'out'}"><b>${inn ? '+' : '−'}${Math.abs(m.qty).toLocaleString('es-CO')}</b><div style="flex:1;min-width:0">${m.kind === 'compra' ? 'Compra' : m.kind === 'entrega' ? 'Entregado a ' + escapeHtml(sp?.name || 'taller') : m.kind === 'devolucion' ? 'Devuelto por ' + escapeHtml(sp?.name || 'taller') : m.kind === 'consumo' ? 'Usado en ' + escapeHtml(sp?.name || 'taller') : 'Ajuste'}<small>${rtFmtD(m.created_at.slice(0,10))}${m.created_by ? ', ' + escapeHtml(m.created_by.split('@')[0]) : ''}${m.note ? ', ' + escapeHtml(m.note) : ''}</small></div></div>`; }).join('') : '<div class="fa-empty">Sin movimientos todavía</div>'}
+    <div class="sh-acts"><button class="sh-btn" data-in-close style="flex:1">Cerrar</button></div>`);
+  sh.querySelectorAll('[data-in-act]').forEach(b => b.addEventListener('click', () => { const a = b.getAttribute('data-in-act'); a === 'edit' ? openSupplyForm(item) : openSupplyMove(a, item); }));
+}
+function openSupplyMove(kind, preset){
+  const items = supplyItems.filter(i => i.active);
+  const title = kind === 'entrega' ? 'Entregar a un taller' : kind === 'compra' ? 'Llegó compra' : kind === 'devolucion' ? 'Taller devuelve' : 'Ajustar inventario';
+  const sh = inSheet(`<h3>${title}</h3><div class="sub">${kind === 'entrega' ? 'Sale de LUXUR hacia el proveedor' : kind === 'compra' ? 'Entra insumo a LUXUR' : kind === 'devolucion' ? 'Vuelve del taller a LUXUR' : 'Corrige lo que hay en LUXUR, en más o en menos'}</div>
+    <div class="sh-lbl">Insumo</div><div class="chips" id="inMvItem">${items.map(i => `<button type="button" class="${preset && preset.id === i.id ? 'on' : ''}" data-id="${i.id}">${escapeHtml(i.name)}</button>`).join('')}</div>
+    ${kind === 'entrega' || kind === 'devolucion' ? `<div class="sh-lbl">Taller</div><div class="chips" id="inMvSup">${suppliers.map(s => `<button type="button" data-id="${s.id}">${escapeHtml(s.name)}</button>`).join('')}</div>` : ''}
+    <div class="sh-lbl">Cantidad</div><input class="sh-inp" id="inMvQty" type="number" inputmode="numeric" placeholder="${kind === 'ajuste' ? 'Usa menos para restar, ej: -50' : 'ej: 500'}">
+    <input class="sh-inp" id="inMvNote" placeholder="Nota (opcional)">
+    <div class="sh-err" id="inMvErr"></div>
+    <div class="sh-acts"><button class="sh-btn primary" id="inMvSave">Guardar</button><button class="sh-btn" data-in-close>Cancelar</button></div>`);
+  sh.querySelectorAll('#inMvItem button, #inMvSup button').forEach(b => b.addEventListener('click', () => { b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
+  document.getElementById('inMvSave').addEventListener('click', async () => {
+    const err = document.getElementById('inMvErr'); err.textContent = '';
+    const itemId = sh.querySelector('#inMvItem button.on')?.getAttribute('data-id');
+    const supId = sh.querySelector('#inMvSup button.on')?.getAttribute('data-id') || null;
+    const qty = parseInt(document.getElementById('inMvQty').value, 10);
+    if (!itemId){ err.textContent = 'Elige el insumo.'; return; }
+    if ((kind === 'entrega' || kind === 'devolucion') && !supId){ err.textContent = 'Elige el taller.'; return; }
+    if (!qty || (kind !== 'ajuste' && qty <= 0)){ err.textContent = 'Pon una cantidad.'; return; }
+    const item = supplyItems.find(i => i.id === itemId);
+    if (kind === 'entrega' && qty > supplyStock(item)){ err.textContent = `En LUXUR solo hay ${supplyStock(item).toLocaleString('es-CO')}.`; return; }
+    const btn = document.getElementById('inMvSave'); btn.disabled = true; btn.textContent = 'Guardando…';
+    const { error } = await supabase.from('supply_moves').insert({ item_id: itemId, kind, qty, supplier_id: supId, note: document.getElementById('inMvNote').value.trim() || null, created_by: canonicalEmail(user.email) });
+    btn.disabled = false; btn.textContent = 'Guardar';
+    if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
+    closeInSheet(); await loadSupplies();
+  });
+}
+function openSupplyForm(item){
+  const createxa = suppliers.find(s => /createxa/i.test(s.name));
+  const sh = inSheet(`<h3>${item ? 'Editar insumo' : 'Nuevo insumo'}</h3><div class="sub">${item ? '' : 'Por ejemplo, un diseño de garra nuevo'}</div>
+    <div class="sh-lbl">Tipo</div><div class="chips" id="inFKind">${Object.entries(SUPPLY_KIND).map(([k, v]) => `<button type="button" class="${(item ? item.kind : 'garra') === k ? 'on' : ''}" data-id="${k}">${v}</button>`).join('')}</div>
+    <div class="sh-lbl">Nombre o diseño</div><input class="sh-inp" id="inFName" placeholder="ej: Garra cuero negra" value="${escapeHtml(item?.name || '')}">
+    <div class="sh-lbl">Cuántos lleva cada jean</div><input class="sh-inp" id="inFPer" type="number" inputmode="numeric" value="${item?.per_jean ?? 1}">
+    <div class="sh-lbl">Solo para un taller</div><div class="chips" id="inFOnly"><button type="button" class="${!item?.only_supplier_id ? 'on' : ''}" data-id="">Todos</button>${suppliers.map(s => `<button type="button" class="${item?.only_supplier_id === s.id ? 'on' : ''}" data-id="${s.id}">${escapeHtml(s.name)}</button>`).join('')}</div>
+    <div class="sh-lbl">Quién lo fabrica y cuánto tarda</div><input class="sh-inp" id="inFVendor" placeholder="Proveedor del insumo" value="${escapeHtml(item?.vendor || '')}"><input class="sh-inp" id="inFLead" type="number" inputmode="numeric" placeholder="Días de entrega" value="${item?.lead_days ?? 15}">
+    <div class="sh-lbl">Pedido mínimo y colchón para avisar</div><input class="sh-inp" id="inFMin" type="number" inputmode="numeric" placeholder="Pedido mínimo" value="${item?.min_order ?? 0}"><input class="sh-inp" id="inFRe" type="number" inputmode="numeric" placeholder="Avisar cuando queden menos de" value="${item?.reorder_point ?? 0}">
+    <div class="sh-lbl">Foto (URL, opcional)</div><input class="sh-inp" id="inFPhoto" placeholder="https://…" value="${escapeHtml(item?.photo_url || '')}">
+    <div class="sh-err" id="inFErr"></div>
+    <div class="sh-acts"><button class="sh-btn primary" id="inFSave">Guardar</button>${item ? '<button class="sh-btn" id="inFOff" style="color:var(--red-out)">Dar de baja</button>' : ''}<button class="sh-btn" data-in-close>Cancelar</button></div>`);
+  sh.querySelectorAll('#inFKind button, #inFOnly button').forEach(b => b.addEventListener('click', () => { b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
+  if (!item && createxa){ /* taches: por defecto solo Createxa */ sh.querySelector('#inFKind').addEventListener('click', () => { const k = sh.querySelector('#inFKind button.on')?.getAttribute('data-id'); if (k === 'tache'){ sh.querySelectorAll('#inFOnly button').forEach(x => x.classList.toggle('on', x.getAttribute('data-id') === createxa.id)); } }); }
+  document.getElementById('inFSave').addEventListener('click', async () => {
+    const err = document.getElementById('inFErr'); err.textContent = '';
+    const row = { kind: sh.querySelector('#inFKind button.on')?.getAttribute('data-id') || 'garra', name: document.getElementById('inFName').value.trim(), per_jean: parseInt(document.getElementById('inFPer').value, 10) || 1,
+      only_supplier_id: sh.querySelector('#inFOnly button.on')?.getAttribute('data-id') || null, vendor: document.getElementById('inFVendor').value.trim() || null, lead_days: parseInt(document.getElementById('inFLead').value, 10) || 15,
+      min_order: parseInt(document.getElementById('inFMin').value, 10) || 0, reorder_point: parseInt(document.getElementById('inFRe').value, 10) || 0, photo_url: document.getElementById('inFPhoto').value.trim() || null };
+    if (!row.name){ err.textContent = 'Ponle nombre.'; return; }
+    const q = item ? supabase.from('supply_items').update(row).eq('id', item.id) : supabase.from('supply_items').insert(row);
+    const { error } = await q; if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
+    closeInSheet(); await loadSupplies();
+  });
+  const off = document.getElementById('inFOff'); if (off) off.addEventListener('click', async () => { if (!confirm(`¿Dar de baja "${item.name}"? El historial se conserva.`)) return; await supabase.from('supply_items').update({ active: false }).eq('id', item.id); closeInSheet(); await loadSupplies(); });
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-in-close]')) return closeInSheet();
+  if (e.target.id === 'inBuyBtn') return openSupplyMove('compra', null);
+  if (e.target.id === 'inDeliverBtn') return openSupplyMove('entrega', null);
+  if (e.target.id === 'inNewBtn') return openSupplyForm(null);
+});
 
 // Etapas a nivel LOTE (Corte → Lavandería)
 const BATCH_STAGES = [
@@ -4623,6 +4958,7 @@ async function loadSuppliers(){
     suppliers = [];
     renderSupplierChips();
   }
+  try { if (typeof renderSupplies === 'function' && supplyItems.length) renderSupplies(); } catch(_) {}
 }
 
 function renderSupplierChips(){
@@ -5883,6 +6219,7 @@ function openEntryModal(id, prefill){
   document.getElementById('entryPhotoDate').value = e && e.photo_date ? e.photo_date : '';
   document.getElementById('entryQuantity').value = e && e.quantity ? e.quantity : (prefill?.quantity || '');
   document.getElementById('entryCost').value = e && e.unit_cost ? e.unit_cost : '';
+  { const g = document.getElementById('entryGarra'); g.innerHTML = '<option value="">Sin garra</option>' + (supplyItems || []).filter(x => x.kind === 'garra' && x.active).map(x => `<option value="${x.id}">${escapeHtml(x.name)}</option>`).join(''); g.value = e && e.garra_id ? e.garra_id : ''; }
   document.getElementById('entryHasProceso').checked = e ? (e.has_proceso !== false) : true;
   // Curva de tallas
   const curve = (e && e.size_curve && typeof e.size_curve === 'object') ? e.size_curve : (prefill?.sizeCurve || {});
@@ -5959,6 +6296,7 @@ document.getElementById('entrySave').addEventListener('click', async () => {
     photo_date: photoDate,
     quantity, size_curve: sizeCurve, has_proceso: hasProceso,
     unit_cost: unitCost,
+    garra_id: document.getElementById('entryGarra').value || null,
     supplier_id: currentSupplier ? currentSupplier.id : (suppliers[0]?.id || null),
   };
   let error;
