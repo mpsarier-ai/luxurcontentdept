@@ -1,0 +1,13 @@
+{
+  "name": "luxur-ops",
+  "private": true,
+  "type": "module",
+  "description": "LUXUR Ops · app estática (HTML) + Supabase. `npm test` abre cada página con Supabase simulado.",
+  "scripts": {
+    "test": "node tests/smoke.mjs",
+    "test:verbose": "node tests/smoke.mjs --verbose"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

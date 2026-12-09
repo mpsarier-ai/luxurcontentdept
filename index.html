@@ -2383,27 +2383,41 @@ let bdKind = 'recepcion', bdSelected = null, bdMedellin = null;
 let envTab = 'atencion';
 let dmTab = 'sin-stock';
 
-// Alias de emails: alguien puede loguearse con un correo distinto al que
-// está en team_members (ej: Isa entra con hotmail pero el equipo la tiene
-// con gmail). Siempre resolver al canónico antes de buscar nombre/tareas.
-const EMAIL_ALIASES = {
-  'isasazar@hotmail.com': 'isabellasalazara13@gmail.com',
-};
+// === Equipo y permisos como datos ===
+// Todo sale de team_members: quién es cada quien (name, role, color), con qué
+// otros correos entra (aliases, ej. Isa con hotmail) y qué puede ver (perms:
+// approve, launches, payments, collection, admin). Nada de listas de correos
+// en el código: para dar o quitar acceso se edita la fila, no el HTML.
+let TEAM = [];   // team_members activos
+let ME = null;   // mi fila (resuelta por correo o alias)
+async function loadTeam(){
+  try {
+    const [{ data: team }, { data: me }] = await Promise.all([
+      supabase.from('team_members').select('email,name,role,color,focus,can_approve,aliases,perms,active').eq('active', true).order('name'),
+      supabase.rpc('team_me'),
+    ]);
+    TEAM = team || [];
+    ME = me || null;
+  } catch(e){ console.warn('loadTeam', e); }
+}
 function canonicalEmail(e){
   const low = (e || '').toLowerCase();
-  return EMAIL_ALIASES[low] || low;
+  const m = TEAM.find(t => Array.isArray(t.aliases) && t.aliases.includes(low));
+  return m ? m.email : low;
 }
+function hasPerm(p){
+  if (!ME) return false;
+  if (p === 'approve' && (ME.can_approve || ME.role === 'lead' || ME.role === 'admin')) return true;
+  return Array.isArray(ME.perms) && ME.perms.includes(p);
+}
+function myName(){ return ME && ME.name ? ME.name : (user && user.email ? user.email.split('@')[0] : ''); }
 
 // === Saludo por hora del día · "Bienvenida de vuelta, Sofía" ===
 async function setGreeting(u){
   const el = document.getElementById('hubGreeting');
   if (!el || !u) return;
   // Nombre: team_members.name → fallback al prefijo del email capitalizado
-  let name = '';
-  try {
-    const { data } = await supabase.from('team_members').select('name').eq('email', canonicalEmail(u.email)).maybeSingle();
-    if (data && data.name) name = data.name.split(' ')[0];
-  } catch(_) {}
+  let name = ME && ME.name ? ME.name.split(' ')[0] : '';
   if (!name){
     const raw = (u.email || '').split('@')[0].replace(/[._-]+/g, ' ').split(' ')[0];
     name = raw.charAt(0).toUpperCase() + raw.slice(1);
@@ -2507,8 +2521,7 @@ async function loadDailyBrief(){
 
   // CRM (Sofía): avisar a las clientas cuya talla ya volvió
   try {
-    const { data: me } = await supabase.from('team_members').select('role').eq('email', canonicalEmail(user.email)).maybeSingle();
-    if (me && me.role === 'crm_ecommerce'){
+    if (ME && ME.role === 'crm_ecommerce'){
       avisameGroups().filter(g => g.ready).forEach(g => {
         rowsHtml += `<a class="brief-row" href="#fashionalytics" data-brief-go="fashionalytics">
           <span class="brief-ico">✉️</span>
@@ -2546,8 +2559,7 @@ function apbImage(p){
 async function loadApprovalBoard(){
   const wrap = document.getElementById('briefApprovalsWrap'); const brief = document.querySelector('.hub-brief');
   if (!wrap || !user) return;
-  const { data: me } = await supabase.from('team_members').select('role,can_approve').eq('email', canonicalEmail(user.email)).maybeSingle();
-  apb.can = !!(me && (me.can_approve || me.role === 'lead' || me.role === 'admin'));
+  apb.can = hasPerm('approve');
   if (!apb.can){ wrap.hidden = true; if (brief) brief.classList.add('no-board'); return; }
   wrap.hidden = false; if (brief) brief.classList.remove('no-board');
   const [cals, team] = await Promise.all([
@@ -3281,7 +3293,6 @@ document.addEventListener('click', e => {
 // fotos; sin stock → tarea de cargar stock (las dos para Isa y Paulina). Con foto →
 // sale como lanzamiento nuevo a todo el equipo, listo para moverse. Nada se guarda:
 // cuando Shopify ya tiene la foto o el stock, la tarea desaparece sola.
-const LAUNCH_OWNERS = ['mpsarier@gmail.com', 'isabellasalazara13@gmail.com', 'isasazar@hotmail.com'];
 const LAUNCH_NEW_DAYS = 14;
 
 function daysSinceCreated(p){
@@ -3303,7 +3314,7 @@ function renderBriefLaunches(){
 
   // Tareas pendientes de Isa y Paulina: fotos y stock
   tasksEl.querySelectorAll('.brief-row--launch').forEach(n => n.remove());
-  if (LAUNCH_OWNERS.includes(canonicalEmail(user.email))){
+  if (hasPerm('launches')){
     const rows = [];
     news.forEach(p => {
       const num = (p.gid || '').split('/').pop();
@@ -3435,16 +3446,15 @@ function renderBriefAlerts(){
   renderBriefPayments();
 }
 
-// === Próximos pagos a proveedores · solo Paulina + Isabella ===
-const PAYMENTS_VIEWERS = ['mpsarier@gmail.com', 'isabellasalazara13@gmail.com', 'isasazar@hotmail.com'];
+// === Próximos pagos a proveedores · solo quien tiene el permiso 'payments' ===
 function renderBriefPayments(){
   const wrap = document.getElementById('briefPaymentsWrap');
   const el = document.getElementById('briefPayments');
   if (!wrap || !el) return;
-  const isViewer = user && PAYMENTS_VIEWERS.includes(canonicalEmail(user.email));
-  // El link a Colección comparte la misma whitelist
+  const isViewer = hasPerm('payments');
+  // El link a Colección depende del permiso 'collection' (el mismo que valida is_collection_viewer en la base)
   const colLink = document.getElementById('colLink');
-  if (colLink) colLink.hidden = !isViewer;
+  if (colLink) colLink.hidden = !hasPerm('collection');
   if (!isViewer){ wrap.hidden = true; return; }
 
   // Cascada de costo (igual que los KPIs de Producción)
@@ -3567,6 +3577,7 @@ function renderBriefPayments(){
 async function enterApp(){
   hideLogin();
   if (editorList) editorList.textContent = user.email;
+  await loadTeam();          // primero el equipo: canonicalEmail/hasPerm dependen de esto
   setGreeting(user);
   // Push notifications (solo iOS nativo, no-op en web)
   registerPushNotifications(user.email).catch(e => console.warn('push init', e));
@@ -4541,7 +4552,7 @@ async function renderHomeHero(){
     supabase.from('product_pipeline').select('id,design_name,product_name,quantity,tentative_date,photo_url,product_gid,category').eq('status', 'pendiente').gte('tentative_date', today).lte('tentative_date', in7).order('tentative_date'),
   ]);
   if (!homeName){
-    try { const { data } = await supabase.from('team_members').select('name').eq('email', canonicalEmail(user.email)).maybeSingle(); homeName = (data?.name || user.email.split('@')[0]).split(' ')[0]; } catch(_) { homeName = user.email.split('@')[0]; }
+    homeName = myName().split(' ')[0];
     homeName = homeName.charAt(0).toUpperCase() + homeName.slice(1);
   }
   const h = now.getUTCHours();

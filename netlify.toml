@@ -1,0 +1,3 @@
+# Sitio estático: no hay build. Se declara para que Netlify no intente correr npm al ver package.json.
+[build]
+  publish = "."

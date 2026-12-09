@@ -218,7 +218,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SUPABASE_URL = "https://nrpgtlcdvtesjbxpkxha.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ycGd0bGNkdnRlc2pieHBreGhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3ODkzNTAsImV4cCI6MjA5NDM2NTM1MH0.ntRHkFobaVK6RW9EYRwoww1ATr8N0zHMzXHM__5x8E0";
 const STORAGE_BUCKET = "calendar-photos";
-const ALLOWED = ['mpsarier@gmail.com','isabellasalazara13@gmail.com','isasazar@hotmail.com'];
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const PK=[['principal','Principal',true],['lavado','Lavado / detalle',false],['tela','Tela',false],['notas','Notas de diseño',false]];
@@ -260,8 +259,9 @@ function autoCod(){
 async function boot(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session || !session.user){ location.href = 'index.html'; return; }
-  const email = (session.user.email || '').toLowerCase();
-  if (!ALLOWED.includes(email)){
+  // Permiso 'collection' en team_members (la misma regla que aplica RLS vía is_collection_viewer)
+  const { data: allowed } = await sb.rpc('has_perm', { p: 'collection' });
+  if (!allowed){
     document.getElementById('gate').innerHTML = 'Esta sección es privada.<br><a href="index.html">← Volver al inicio</a>';
     return;
   }

@@ -1,0 +1,85 @@
+// Mock de supabase-js para las pruebas de humo. Se inyecta como window.__mockSupabase
+// antes de que cargue cada página y además sustituye el módulo de esm.sh, así las
+// páginas que hacen `createClient(...)` directo también reciben el mock.
+//
+// Filosofía: nunca falla, siempre devuelve { data, error: null }. Las semillas de abajo
+// cubren lo mínimo para que cada sección renderice su estado "con datos" y no el vacío.
+(function () {
+  const ME = { email: 'mpsarier@gmail.com', name: 'Paulina', role: 'lead', color: '#C9868E', focus: null, can_approve: true, aliases: [], perms: ['approve', 'launches', 'payments', 'collection', 'admin'], active: true };
+  const TEAM = [
+    ME,
+    { email: 'isabellasalazara13@gmail.com', name: 'Isa', role: 'designer', color: '#5a7a4f', focus: null, can_approve: false, aliases: ['isasazar@hotmail.com'], perms: ['launches', 'payments', 'collection'], active: true },
+    { email: 'natashapalacio1@gmail.com', name: 'Natasha', role: 'designer', color: '#c4a04a', focus: null, can_approve: false, aliases: [], perms: [], active: true },
+  ];
+  const today = new Date(); const iso = d => d.toISOString().slice(0, 10);
+  const mon = new Date(today); mon.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const CAL = { id: 'semana-test', week_number: 50, start_date: iso(mon), end_date: iso(sun), status: 'active', featured_products: [], shopify_data: null, closed_at: null };
+  const PRODUCT = { gid: 'gid://shopify/Product/1', title: 'JEAN WIDE LEG FIT Dirty Azul', handle: 'jean-wide-leg-dirty-azul', total: 12, createdAt: '2026-11-20T00:00:00Z', publishedAt: '2026-11-20T00:00:00Z', image: null, sizes: [{ size: 'S', available: 4, price: 219000, units30d: 3 }, { size: 'M', available: 8, price: 219000, units30d: 5 }], units30d: 8, units7d: 2, sales7d: 438000, sales30d: 1752000 };
+
+  const SEED = {
+    team_members: TEAM,
+    calendars: [CAL],
+    calendar_pieces: [{ id: 'p1', calendar_id: CAL.id, day: `Lun ${mon.getDate()}`, type: 'Reel', color: 'push', title: 'Pieza de prueba', description: '', assignee: ME.email, status: 'listo', approved: false, platform: 'IG', position: 0, image_url: null, product_gid: PRODUCT.gid }],
+    calendar_fields: [],
+    shopify_catalog: [{ id: 1, products: [PRODUCT], updated_at: new Date().toISOString() }],
+    product_pipeline: [],
+    pipeline_abierto: [],
+    production_batches: [],
+    suppliers: [{ id: '4a533631-b92b-4ed2-ad34-5c6bcbe3676c', name: 'Createxa', token: 't' }],
+    supply_items: [{ id: 'si1', kind: 'tache', name: 'Taches', per_jean: 2, only_supplier_id: '4a533631-b92b-4ed2-ad34-5c6bcbe3676c', reorder_point: 100, active: true }],
+    supply_moves: [], supply_stock: [], supply_balance: [],
+    bodega_moves: [], bodega_stock: [], bodega_casa_tienda: [], medellin_stock: [],
+    shipments: [], launches: [], launch_ads: [], launch_tasks: [], plan_actions: [],
+    avisame_requests: [], product_intent: [], store_funnel_daily: [], store_searches: [],
+    sales_channel_daily: [], budget_daily: [], pos_daily: [], online_daily: [],
+    sync_health: [{ job: 'refresh-shopify-30min', label: 'Shopify', every_minutes: 30, last_ok_at: new Date().toISOString(), last_run_at: new Date().toISOString(), data_at: new Date().toISOString(), stale: false, ok: true }],
+    push_tokens: [], calendar_comments: [], collection_refs: [], collection_orders: [],
+  };
+  const RPC = {
+    team_me: ME,
+    has_perm: true,
+    pc_history: [],
+    is_team_member: true,
+  };
+  window.__mockCalls = [];
+
+  function builder(table) {
+    const rows = SEED[table] || [];
+    let single = false, head = false;
+    const q = {};
+    const chain = () => q;
+    ['select', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', 'in', 'contains', 'or', 'and', 'not', 'order', 'limit', 'range', 'filter', 'match', 'textSearch', 'returns', 'abortSignal']
+      .forEach(m => { q[m] = (...a) => { if (m === 'select' && a[1] && a[1].head) head = true; return chain(); }; });
+    ['insert', 'upsert', 'update', 'delete'].forEach(m => { q[m] = (payload) => { window.__mockCalls.push({ table, op: m, payload }); return chain(); }; });
+    q.maybeSingle = () => { single = true; return q; };
+    q.single = () => { single = true; return q; };
+    q.csv = () => Promise.resolve({ data: '', error: null });
+    q.then = (res, rej) => {
+      const data = head ? null : (single ? (rows[0] ?? null) : rows.slice());
+      return Promise.resolve({ data, error: null, count: rows.length, status: 200 }).then(res, rej);
+    };
+    q.catch = (rej) => q.then(undefined, rej);
+    q.finally = (f) => q.then().finally(f);
+    return q;
+  }
+  const session = { user: { id: 'u1', email: ME.email, user_metadata: { full_name: ME.name } }, access_token: 'mock' };
+  const channel = () => ({ on() { return this; }, subscribe(cb) { if (cb) try { cb('SUBSCRIBED'); } catch (_) {} return this; }, unsubscribe() { return Promise.resolve('ok'); } });
+  const client = {
+    __mock: true,
+    from: builder,
+    rpc(name, args) { window.__mockCalls.push({ rpc: name, args }); const v = name in RPC ? RPC[name] : null; return Promise.resolve({ data: v, error: null }); },
+    channel, removeChannel() { return Promise.resolve('ok'); }, removeAllChannels() { return Promise.resolve([]); }, getChannels() { return []; },
+    auth: {
+      getSession: () => Promise.resolve({ data: { session }, error: null }),
+      getUser: () => Promise.resolve({ data: { user: session.user }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signInWithOtp: () => Promise.resolve({ data: {}, error: null }),
+      signInWithPassword: () => Promise.resolve({ data: { session }, error: null }),
+      signOut: () => Promise.resolve({ error: null }),
+    },
+    storage: { from: () => ({ upload: () => Promise.resolve({ data: { path: 'x' }, error: null }), getPublicUrl: (p) => ({ data: { publicUrl: 'https://example.invalid/' + p } }), remove: () => Promise.resolve({ data: [], error: null }) }) },
+    functions: { invoke: (name) => { window.__mockCalls.push({ fn: name }); return Promise.resolve({ data: { ok: true }, error: null }); } },
+  };
+  window.__mockSupabase = client;
+})();

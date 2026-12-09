@@ -624,8 +624,11 @@ async function registerPushNotifications(userEmail){
     __pushRegistered = true;
     PushNotifications.addListener('registration', async (token) => {
       try {
+        // El token se guarda con el correo canónico del equipo (si entró con un alias)
+        let em = canonicalEmail(userEmail);
+        if (!state.team || !state.team.length){ try { const { data: me } = await supabase.rpc('team_me'); if (me && me.email) em = me.email; } catch(_) {} }
         const { error } = await supabase.from('push_tokens').upsert({
-          user_email: canonicalEmail(userEmail), device_token: token.value, platform: 'ios', updated_at: new Date().toISOString(),
+          user_email: em, device_token: token.value, platform: 'ios', updated_at: new Date().toISOString(),
         }, { onConflict: 'device_token' });
         if (error) pushLog('upsert ERROR', error);
       } catch (e) { pushLog('upsert exception', String(e)); }
@@ -718,11 +721,11 @@ function approverName(p){ const m = teamMember(p.approvedBy); return m ? m.name.
 function approvedLine(p){ const w = fmtApprovedAt(p.approvedAt); return `Aprobada por ${approverName(p)}${w ? ` el ${w}` : ''}`; }
 
 // Equipo
-const EMAIL_ALIASES = { 'isasazar@hotmail.com': 'isabellasalazara13@gmail.com' };
-function canonicalEmail(e){ const low = (e || '').toLowerCase(); return EMAIL_ALIASES[low] || low; }
+// Los alias de correo viven en team_members.aliases (permisos como datos), no en el código.
+function canonicalEmail(e){ const low = (e || '').toLowerCase(); const m = (state.team || []).find(t => Array.isArray(t.aliases) && t.aliases.includes(low)); return m ? m.email : low; }
 function teamMember(email){ const c = canonicalEmail(email); return state.team.find(m => canonicalEmail(m.email) === c) || null; }
 function myMember(){ return state.user ? teamMember(state.user.email) : null; }
-function canApprove(){ const m = myMember(); return !!(m && m.can_approve); }
+function canApprove(){ const m = myMember(); return !!(m && (m.can_approve || (Array.isArray(m.perms) && m.perms.includes('approve')))); }
 function initials(name){ return (name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
 function firstName(email){ const m = teamMember(email); return m ? m.name.split(' ')[0] : (email ? email.split('@')[0] : ''); }
 function catalogProduct(gid){ return state.catalog.find(p => p.gid === gid) || null; }

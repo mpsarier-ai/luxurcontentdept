@@ -1,0 +1,99 @@
+// LUXUR Ops · prueba de humo
+// Abre cada página con Supabase simulado y falla si hay un error de JavaScript, un
+// console.error propio de la app, o si no aparece el elemento que prueba que la
+// página terminó de pintar. Corre local (`node tests/smoke.mjs`) y en GitHub Actions
+// antes de que Netlify publique.
+//
+// Qué NO prueba: datos reales, Shopify, estilos. Para eso están los ojos.
+import { chromium } from 'playwright';
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const PORT = Number(process.env.SMOKE_PORT || 4173);
+const EXEC = process.env.SMOKE_CHROMIUM || undefined; // ruta a un chromium alterno (sandbox)
+const SHOW = process.argv.includes('--verbose');
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon' };
+
+// Páginas y la señal de que cargaron. `ready` se evalúa en la página.
+const PAGES = [
+  { url: '/index.html', name: 'Inicio (hub)', ready: () => document.getElementById('hubGreeting')?.textContent.trim().length > 0 && !document.getElementById('loginOverlay')?.classList.contains('show') },
+  { url: '/index.html#marketing', name: 'Marketing', ready: () => !!document.querySelector('#marketing, [data-section="marketing"], .sec-hero') },
+  { url: '/index.html#produccion', name: 'Producción', ready: () => !!document.getElementById('inHero') || !!document.querySelector('.sub-tabs') },
+  { url: '/index.html#bodega', name: 'Bodega', ready: () => !!document.getElementById('qtSearch') },
+  { url: '/index.html#envios', name: 'Envíos', ready: () => !!document.querySelector('.sec-hero') },
+  { url: '/calendars/calendar.html?id=semana-test', name: 'Calendario semanal', ready: () => /Semana/.test(document.getElementById('heroK')?.textContent || '') },
+  { url: '/coleccion.html', name: 'Atelier (colección)', ready: () => document.getElementById('gate')?.style.display === 'none' },
+  { url: '/bodega.html', name: 'Bodega 3D', ready: () => !!document.querySelector('canvas') || !!document.querySelector('.sheet, [class*="sh"]'), optional: true },
+  { url: '/supplier.html', name: 'Portal proveedor (sin token)', ready: () => document.body.textContent.trim().length > 0 },
+  { url: '/tienda.html', name: 'Tienda', ready: () => document.body.textContent.trim().length > 0 },
+];
+
+// Ruido que no es culpa de la app: red bloqueada, fuentes, CDNs, Capacitor fuera del iPhone.
+const IGNORE = [
+  /Failed to load resource/i, /net::ERR_/i, /ERR_NAME_NOT_RESOLVED/i, /fonts\.g(oogle|static)apis/i,
+  /cdn\.jsdelivr|unpkg|esm\.sh\/@capacitor/i, /push init|pushLog|no native PushNotifications/i,
+  /WebGL|GPU stall|swiftshader/i, /favicon/i, /third-party cookie/i,
+];
+const isNoise = (t) => IGNORE.some(r => r.test(t));
+
+function serve() {
+  return new Promise((ok) => {
+    const srv = createServer(async (req, res) => {
+      const u = new URL(req.url, 'http://x');
+      let p = normalize(decodeURIComponent(u.pathname)).replace(/^(\.\.[/\\])+/, '');
+      if (p === '/' || p === '\\') p = '/index.html';
+      const file = join(ROOT, p);
+      try {
+        const st = await stat(file);
+        if (!st.isFile()) throw new Error('dir');
+        res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+        createReadStream(file).pipe(res);
+      } catch { res.writeHead(404); res.end('not found'); }
+    });
+    srv.listen(PORT, '127.0.0.1', () => ok(srv));
+  });
+}
+
+async function main() {
+  const srv = await serve();
+  const mock = await readFile(join(ROOT, 'tests/mock-supabase.js'), 'utf8');
+  const browser = await chromium.launch({ executablePath: EXEC, args: ['--use-gl=swiftshader', '--no-sandbox'] });
+  const ctx = await browser.newContext({ viewport: { width: 414, height: 896 }, deviceScaleFactor: 1 });
+  await ctx.addInitScript(mock);
+  // supabase-js desde esm.sh → módulo falso que devuelve el mock (así las páginas que no miran
+  // window.__mockSupabase también quedan simuladas). El resto de CDNs sigue a la red.
+  await ctx.route(/esm\.sh\/@supabase\/supabase-js/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: 'export function createClient(){ return window.__mockSupabase; }' }));
+  await ctx.route(/esm\.sh\/@capacitor/, (route) => route.abort());
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+
+  let failed = 0;
+  for (const pg of PAGES) {
+    const page = await ctx.newPage();
+    const errors = [], logs = [];
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+    page.on('console', (m) => { const t = m.text(); logs.push(`${m.type()}: ${t}`); if (m.type() === 'error' && !isNoise(t)) errors.push(`console.error: ${t}`); });
+    let ready = false, why = '';
+    try {
+      await page.goto(`http://127.0.0.1:${PORT}${pg.url}`, { waitUntil: 'load', timeout: 20000 });
+      await page.waitForFunction(pg.ready, null, { timeout: 12000 });
+      ready = true;
+    } catch (e) { why = e.message.split('\n')[0]; }
+    const cdnDown = logs.some(l => /cdn\.jsdelivr.*(ERR_|Failed)/i.test(l) || /Failed to fetch dynamically imported module/i.test(l)) || errors.some(e => /Failed to fetch dynamically imported module|importmap|three/i.test(e));
+    const realErrors = errors.filter(e => !(pg.optional && cdnDown && /three|import/i.test(e)));
+    const ok = (ready || (pg.optional && cdnDown)) && realErrors.length === 0;
+    if (!ok) failed++;
+    console.log(`${ok ? '✓' : '✗'} ${pg.name}  ${pg.url}${ok ? '' : `\n    ${ready ? '' : 'no pintó: ' + why}`}`);
+    if (!ok || SHOW) { realErrors.forEach(e => console.log('    ' + e)); if (SHOW) logs.slice(0, 40).forEach(l => console.log('      · ' + l)); }
+    if (pg.optional && cdnDown && ready === false) console.log('    (3D omitida: el CDN de three.js no está al alcance en esta red)');
+    await page.close();
+  }
+  await browser.close(); srv.close();
+  console.log(failed ? `\n${failed} página(s) con problemas` : '\nTodo en orden');
+  process.exit(failed ? 1 : 0);
+}
+main().catch((e) => { console.error(e); process.exit(1); });

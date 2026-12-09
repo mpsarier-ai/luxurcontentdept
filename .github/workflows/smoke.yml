@@ -1,0 +1,21 @@
+# Prueba de humo: cada página abre sin errores de JavaScript con Supabase simulado.
+# Corre en cada push a main y en cada pull request. Netlify publica main por su lado;
+# la regla del equipo es trabajar en rama, abrir PR y mezclar solo con el check en verde.
+name: smoke
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'email/**', 'ios-app/**']
+  pull_request:
+    branches: [main]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
