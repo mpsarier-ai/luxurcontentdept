@@ -30,7 +30,11 @@
     supply_items: [{ id: 'si1', kind: 'tache', name: 'Taches', per_jean: 2, only_supplier_id: '4a533631-b92b-4ed2-ad34-5c6bcbe3676c', reorder_point: 100, active: true }],
     supply_moves: [], supply_stock: [], supply_balance: [],
     bodega_moves: [], bodega_stock: [], bodega_casa_tienda: [], medellin_stock: [],
-    shipments: [], launches: [], launch_ads: [], launch_tasks: [], plan_actions: [],
+    shipments: [
+      { order_name: '#9001', order_created_at: iso(new Date(today - 5 * 864e5)) + 'T10:00:00Z', customer_name: 'Clienta Prueba', city: 'Bogotá', shipping_method: 'Envío nacional', is_local: false, financial_status: 'PAID', fulfillment_status: 'FULFILLED', fulfilled_at: iso(new Date(today - 4 * 864e5)) + 'T12:00:00Z', tracking_number: 'TRK1', carrier: 'Coordinadora', step: -1, status_label: 'Novedad', last_event_at: iso(new Date(today - 2 * 864e5)) + 'T12:00:00Z', eta: null, delivered_at: null, incidence: true, incidence_type: 'Dirección errada', events: [], source: 'envioclick_live', items: [{ title: PRODUCT.title, size: 'M', qty: 1, image: null }], resolved_note: null, resolved_at: null, updated_at: new Date().toISOString() },
+      { order_name: '#9002', order_created_at: iso(new Date(today - 1 * 864e5)) + 'T10:00:00Z', customer_name: null, city: 'Medellín', shipping_method: 'Mensajero local', is_local: true, financial_status: 'PAID', fulfillment_status: 'UNFULFILLED', fulfilled_at: null, tracking_number: null, carrier: null, step: 0, status_label: 'Sin despachar', last_event_at: null, eta: null, delivered_at: null, incidence: false, incidence_type: null, events: [], source: 'shopify', items: [{ title: PRODUCT.title, size: 'S', qty: 2, image: null }], resolved_note: null, resolved_at: null, updated_at: new Date().toISOString() },
+    ],
+    launches: [], launch_ads: [], launch_tasks: [], plan_actions: [],
     avisame_requests: [], product_intent: [], store_funnel_daily: [], store_searches: [],
     sales_channel_daily: [], budget_daily: [], pos_daily: [], online_daily: [],
     sync_health: [{ job: 'refresh-shopify-30min', label: 'Shopify', every_minutes: 30, last_ok_at: new Date().toISOString(), last_run_at: new Date().toISOString(), data_at: new Date().toISOString(), stale: false, ok: true }],
