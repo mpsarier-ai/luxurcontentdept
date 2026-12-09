@@ -2,6 +2,9 @@
 // Marketing · Lanzamientos (ritmo de novedad y pauta): calendario de lanzamientos, ficha de cada uno
 // (fotos, contenido, pauta, Shopify), anuncios con quién los hace y quién los sube, y tareas por
 // categoría. Estado propio: launches, launchAds, launchTasks, teamAll, lcCursor, lfOpen, paFilter.
+// OJO: la grilla del calendario (lcGrid/lcList) y la lista de pauta (paList) ya no están en el HTML
+// desde el rediseño Q4; renderRitmo/renderPauta salen sin hacer nada. Lo que sí se usa hoy es la ficha
+// (openLaunchSheet, desde el brief del Inicio). Decidir si vuelve la vista o se borra ese código.
 import { app, supabase, escapeHtml, rtFmtD, shortNameFa, fmtCOP, findCatalogPhoto } from './core.js';
 
 // RITMO DE NOVEDAD · PAUTA
