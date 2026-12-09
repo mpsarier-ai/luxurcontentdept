@@ -214,3 +214,29 @@ revoke execute on function public.inv_import_isa_compacto(jsonb) from public, an
 -- ─── Lo que queda del modelo anterior ──────────────────────────────────────
 -- bodega_moves, bodega_transfers, bodega_stock y bodega_casa_tienda quedan sin uso (bodega_moves
 -- estaba vacío al migrar). Se borran cuando haya ventana con confirmación.
+
+-- ─── Sincronización con Shopify (edge function inv-shopify) ───────────────
+-- Todas security definer y sin execute para public, anon ni authenticated: solo las llama la función.
+-- inv_upsert_shop_orders(p jsonb) → upsert de pedidos normalizados (mismo formato que la app de Isa).
+-- inv_pos_dia(d date) → arma venta-pos-YYYY-MM-DD desde shop_orders (POS Medellín, no cancelados,
+--   cantidad_actual > 0, casado por inv_norm(nombre) y talla). Hash de líneas + pedidos: si no cambió
+--   no toca nada; si cambió, líneas viejas replaced_at y nuevas. Día sin ventas → anulado_at.
+--   Lo que no casa con el inventario queda en la nota como "No rastreado".
+-- inv_sync_catalogo(p jsonb) → con la lista viva de Shopify (≥ 50 productos o no hace nada): casa
+--   product_gid, reactiva lo que volvió y archiva lo que ya no está, nunca algo con unidades.
+-- Definiciones completas: select pg_get_functiondef('public.inv_pos_dia(date)'::regprocedure); etc.
+revoke execute on function public.inv_upsert_shop_orders(jsonb) from public, anon, authenticated;
+revoke execute on function public.inv_pos_dia(date) from public, anon, authenticated;
+revoke execute on function public.inv_sync_catalogo(jsonb) from public, anon, authenticated;
+
+-- Crons (aparecen en sync_health)
+select cron.schedule('inv-shopify-15min', '3,18,33,48 * * * *',
+  $$select public.sync_call('inv-shopify-15min', 'https://nrpgtlcdvtesjbxpkxha.supabase.co/functions/v1/inv-shopify', '{"action":"sync"}'::jsonb, 120000);$$);
+select cron.schedule('inv-catalogo-daily', '20 10 * * *',
+  $$select public.sync_call('inv-catalogo-daily', 'https://nrpgtlcdvtesjbxpkxha.supabase.co/functions/v1/inv-shopify', '{"action":"catalogo"}'::jsonb, 120000);$$);
+insert into sync_expectations(job, label, every_minutes, source_table, ts_column) values
+ ('inv-shopify-15min', 'Pedidos y ventas POS (inventario)', 15, 'shop_orders', 'actualizado'),
+ ('inv-catalogo-daily', 'Catálogo del inventario', 1440, null, null)
+on conflict (job) do nothing;
+-- Backfill hecho el 2026-12-09: {"action":"sync","desde":"2026-11-20"} en dos tandas → 710 pedidos.
+-- Las ventas POS ya no dependen de la tarea nocturna de Isa: se rehacen hoy y ayer cada 15 min.
