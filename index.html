@@ -1618,6 +1618,11 @@ a.act-card{text-decoration:none}
       <div class="sb-strip" id="sbStrip"></div>
       <div class="sb-board" id="sbBoard"></div>
       <div class="rail-hint" id="sbHint">Cada columna es una etapa del proceso. Toca un jean para abrir su desglose o marca la etapa desde la tarjeta</div>
+      <div id="sbVencWrap" hidden>
+        <div class="eyebrow"><span>Vencidas, hay que decidir</span><span id="sbVencMeta"></span></div>
+        <div class="rail" id="sbVenc"></div>
+        <p class="rail-hint">Pasaron más de 60 días de la fecha prometida sin llegar. Reábrela con fecha nueva o cancélala; mientras tanto no cuenta en plan ni insumos</p>
+      </div>
     </div>
     <div data-panel="pr:proveedores" hidden>
     <div id="briefPaymentsWrap" hidden>
@@ -5725,6 +5730,7 @@ function renderPipeline(){
   const filteredBatches = filterSid ? batches.filter(b => b.supplier_id === filterSid) : batches.slice();
   const filteredPipeline = filterSid ? pipeline.filter(e => e.supplier_id === filterSid) : pipeline.slice();
   try { renderStageBoard(filteredBatches, filteredPipeline); } catch(e){ console.warn('tablero etapas', e); }
+  try { renderVencidas(filteredPipeline); } catch(e){ console.warn('vencidas', e); }
 
   // Indexá las variantes por batch_id, y separá standalone
   const variantsByBatch = {};
@@ -6055,6 +6061,27 @@ function sbCurrentOf(e){
   const t = computeStageTimings(e, stages);
   const cur = t.items[t.lastDoneIdx + 1];
   return { key: cur ? cur.stage.key : 'listo', timing: cur || null, stages, t };
+}
+// Referencias vencidas (ciclo de vida): nada se borra, se decide
+function renderVencidas(fPipeline){
+  const wrap = document.getElementById('sbVencWrap'), rail = document.getElementById('sbVenc'); if (!wrap) return;
+  const rows = (fPipeline || pipeline).filter(e => e.status === 'vencido').sort((a, b) => String(a.tentative_date).localeCompare(String(b.tentative_date)));
+  wrap.hidden = !rows.length; if (!rows.length) return;
+  document.getElementById('sbVencMeta').textContent = `${rows.length}, ${rows.reduce((n, e) => n + (e.quantity || 0), 0).toLocaleString('es-CO')} unidades`;
+  rail.innerHTML = rows.map(e => { const img = e.photo_url || findCatalogPhoto(e.product_name, e.product_gid); const sup = suppliers.find(s => s.id === e.supplier_id);
+    return `<div class="inc"><div class="k">${escapeHtml(sup?.name || 'Sin taller')}</div><div class="hd">${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : '<span class="gl">?</span>'}<div style="min-width:0"><div class="n">${(e.quantity || 0).toLocaleString('es-CO')}<small>unidades</small></div><div class="t">${escapeHtml(e.design_name || e.product_name)}</div></div></div>
+      <div class="s">Prometida el ${rtFmtD(String(e.tentative_date_end || e.tentative_date).slice(0,10))}${e.stage ? ', iba en ' + escapeHtml(e.stage) : ''}</div>
+      <div class="sh-acts" style="margin-top:6px"><button class="sh-btn" data-venc-reopen="${e.id}" style="padding:8px 12px;font-size:12px">Reabrir</button><button class="sh-btn" data-venc-cancel="${e.id}" style="padding:8px 12px;font-size:12px;color:var(--red-out)">Cancelar</button></div></div>`; }).join('');
+  rail.querySelectorAll('[data-venc-reopen]').forEach(b => b.addEventListener('click', async () => {
+    const d = prompt('Nueva fecha prometida (AAAA-MM-DD)', new Date(Date.now() + 14 * 86400e3).toISOString().slice(0, 10)); if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    const { error } = await supabase.from('product_pipeline').update({ status: 'pendiente', tentative_date: d, tentative_date_end: null }).eq('id', b.getAttribute('data-venc-reopen'));
+    if (error) return alert('No se pudo reabrir: ' + error.message); await loadPipeline();
+  }));
+  rail.querySelectorAll('[data-venc-cancel]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('¿Cancelar esta referencia? Queda en el historial como cancelada.')) return;
+    const { error } = await supabase.from('product_pipeline').update({ status: 'cancelado' }).eq('id', b.getAttribute('data-venc-cancel'));
+    if (error) return alert('No se pudo cancelar: ' + error.message); await loadPipeline();
+  }));
 }
 function renderStageBoard(fBatches, fPipeline){
   const board = document.getElementById('sbBoard'), hero = document.getElementById('sbHero'), strip = document.getElementById('sbStrip');

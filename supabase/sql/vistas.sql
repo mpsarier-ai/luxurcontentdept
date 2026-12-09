@@ -60,3 +60,12 @@ create or replace view public.calendar_week_stats with (security_invoker = true)
    count(*) filter (where p.id is not null and p.assignee is null)::int as sin_dueno
  from calendars c left join calendar_pieces p on p.calendar_id = c.id
  group by c.id;
+
+-- ═══ Ciclo de vida ═══
+-- Estados permitidos: calendars.status (draft, active, closed, archived) · product_pipeline.status (pendiente, llego, cancelado, vencido)
+-- calendar_pieces.status (pendiente, listo) · bodega_moves.kind (recepcion, traslado, devolucion, ajuste)
+-- product_pipeline.updated_at y status_changed_at los mantiene el trigger touch_pipeline.
+-- lifecycle_tick() corre a diario (cron lifecycle-daily, 06:10 Bogotá):
+--   semanas activas terminadas hace más de 7 días → closed (closed_at)
+--   referencias pendientes con más de 60 días de atraso → vencido (nota con la fecha prometida; se reabren desde Producción)
+--   lotes sin referencias pendientes → closed_at
