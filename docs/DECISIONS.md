@@ -116,8 +116,10 @@ chequeos que exigen que cada sección pinte sus tarjetas, no solo que cargue.
 `index.html`. `bodega.html` y `calendar.html` todavía duplican cliente y CSS en vez de usar
 `core.js` e `index.css`.
 
-**Hallazgo.** La grilla del calendario de lanzamientos y la lista de pauta (`lcGrid`, `lcList`,
-`paList`) no existen en el HTML desde Q4; su código sigue en `lanzamientos.js` sin pintar nada.
+**Hallazgo y decisión (dic 2026).** La grilla mensual de lanzamientos, la lista de pauta por persona
+y el modal "Nuevo lanzamiento" no tenían lugar en el HTML desde Q4. Se borraron (código, modal y
+CSS). A un lanzamiento se entra desde el brief del Inicio; la ficha (fotos, contenido, pauta,
+Shopify) sigue igual. Si vuelve a hacer falta una vista de calendario, se diseña nueva sobre Q4.
 
 ## 2026-10 · Sistema Q4 «Trimestre dorado»
 

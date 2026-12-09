@@ -103,7 +103,5 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
 
 - Terminar de partir `index.html`: falta sacar el Inicio (brief, aprobaciones, avísame, pagos) y
   los calendarios a módulos, y que `bodega.html`/`calendar.html` usen `core.js` y `index.css`.
-- Decidir si vuelve la vista de calendario de lanzamientos (`lcGrid`/`paList`, hoy sin HTML) o se
-  borra ese código de `lanzamientos.js`.
 - Mover lo que no es LUXUR Ops (portal, pc, ruleta, sellos, cartas, wallet) a esquemas propios.
 - Borrar `allowed_emails` y las funciones `portal_*` sin dueño cuando haya ventana con confirmación.

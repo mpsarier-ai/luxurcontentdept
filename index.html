@@ -473,24 +473,6 @@
   </div>
 </div>
 
-<div class="modal-backdrop" id="newLaunchModal">
-  <div class="modal">
-    <div class="modal-meta">Nuevo lanzamiento</div>
-    <h3>¿Qué vas a lanzar?</h3>
-    <p>Para un restock, un relanzamiento o algo que no viene de producción.</p>
-    <label>Nombre</label>
-    <input list="catalogList" id="nlName" placeholder="ej: Estrellas Rosadas · restock" autocomplete="off">
-    <label>Día de lanzamiento</label>
-    <input type="date" id="nlDate">
-    <label>Unidades (opcional)</label>
-    <input type="number" id="nlQty" placeholder="ej: 100" min="0" step="1">
-    <div class="modal-actions">
-      <button class="modal-btn" data-close-modal="newLaunchModal">Cancelar</button>
-      <button class="modal-btn primary" id="nlSave">Crear</button>
-    </div>
-  </div>
-</div>
-
 <div class="modal-backdrop" id="launchSheet">
   <div class="modal">
     <div class="modal-meta">Lanzamiento</div>
@@ -741,7 +723,7 @@ import { loadProductStatus, renderProductStatus, faAnalyze, faRefineUrgency, faF
 import { renderChannels, renderSemaforo, smLoad, smSummary, smVal, smMill } from "./assets/analytics.js";
 import { TD, loadPac, renderTrimestre } from "./assets/trimestre.js";
 import { loadNeedPlan, renderNeed } from "./assets/plan-compra.js";
-import { loadLaunches, openLaunchSheet, renderRitmo, renderPauta, openLaunchForProduct } from "./assets/lanzamientos.js";
+import { loadLaunches, openLaunchSheet, openLaunchForProduct } from "./assets/lanzamientos.js";
 import { HUB_SECTIONS, showHubSection } from "./assets/nav.js";
 import { loadPipeline, renderPipeline, loadSuppliers, openEntryModal, openBatchModal, DEFAULT_COST_COP, selectSupplier } from "./assets/produccion.js";
 import { loadBodega } from "./assets/bodega.js";
