@@ -1,110 +1,102 @@
-# LUXUR Content Operations
+# LUXUR Ops
 
-## Proyecto
-Dashboard de contenidos y calendario para LUXUR Jeans. Genera HTMLs de calendario semanal con data live de Shopify, los sube a GitHub, y Netlify los despliega automáticamente.
+App de operaciones de LUXUR Jeans (Medellín): contenido, producción, insumos, bodega, envíos y
+analítica, para un equipo de seis personas que la usa de pie, desde el celular. Vive en
+**ops.luxurjeans.com** (Netlify) y como app iOS (Capacitor, carga la misma URL).
 
-## Stack
-- HTML/CSS estático (calendarios semanales, dashboards)
-- Datos de Shopify Admin API vía MCP
-- GitHub para versionamiento y deploy trigger
-- Netlify para hosting y deploy automático
+Este archivo es la verdad operativa del proyecto. Si algo aquí contradice el código, el código
+está desactualizado o este archivo lo está: arreglar uno de los dos en el mismo cambio.
 
-## Marca LUXUR — Identidad Visual (Q4 2026 · Trimestre dorado)
-- Papel (fondo de tarjetas): `#FBFAF7` · Cream (fondo de página): `#EDEBE6` · Rosa: `#EECDCC`
-- Tinta: `#1C1C1C` · Gris: `#5A5A5A` · Línea: `#BDBAB3` · Suave: `#E6E2DC` · Tinta cálida: `#3A2E2E`
-- Rosa profundo (acento de marca): `#C9868E` · Rosa hot: `#E3A7AE`
-- Semánticos: ok `#5a7a4f` · atención `#c4a04a` · alerta `#b8504a`
-- Tipografía: **Poppins** en todo (300 para números y títulos grandes con `letter-spacing:-.02em`; 400/500 cuerpo; 600 etiquetas en mayúscula con `letter-spacing:.14em`). Montserrat SemiBold solo para el logo LUXUR, sin tracking.
-- Google Fonts URL: `https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@500;600;700&display=swap`
-- Lenguaje de pantalla: primero una frase que resume (hero oscuro con rosa en degradado), después tarjetas en carrusel horizontal, y el detalle en una hoja que sube desde abajo. Evitar tablas a la vista, bullets y separadores "·" en el texto. Siempre que haya producto, mostrar la foto del jean.
+## Cómo está hecho
 
-## Estructura de Archivos
+- **Front**: HTML + CSS + JavaScript sin framework ni build. Un módulo por página. `index.html`
+  es el hub (Inicio, Marketing, Producción, Analytics, Bodega, Envíos); las demás páginas son
+  independientes y comparten solo tokens y convenciones (ver `DESIGN-SYSTEM.md`).
+- **Datos**: Supabase, proyecto `nrpgtlcdvtesjbxpkxha`. Postgres con RLS, vistas como fuente de
+  verdad, pg_cron + pg_net para los refrescos, edge functions en Deno. Esquema en `docs/SCHEMA.md`.
+- **Fuentes externas**: Shopify Admin API (tienda `luxurunited.myshopify.com`, COP sin decimales),
+  Envíoclick (webhook + consulta), APNs (push iOS), Meta Ads solo desde skills de Claude.
+- **Deploy**: push a `main` → Netlify publica (cola de hasta ~15 min, no hay build). GitHub
+  Actions corre `tests/smoke.mjs` en cada push y PR; la regla es trabajar en rama, abrir PR y
+  mezclar con el check en verde. Ver `docs/DECISIONS.md`.
+
 ```
-luxur-content-ops/
-├── CLAUDE.md                    # Este archivo
-├── .claude/
-│   └── settings.json            # MCP servers (Shopify, GitHub)
-├── calendars/
-│   ├── semana1-may12-18.html    # Calendario semana 1
-│   ├── semana2-may19-25.html    # Calendario semana 2 + midcheck
-│   └── ...                      # Semanas siguientes
-├── dashboards/
-│   ├── reunion-contenidos.html  # Dashboard de reunión
-│   └── midcheck.html            # Midcheck semanal
-├── templates/
-│   └── calendar-base.html       # Template base con CSS variables
-└── index.html                   # Landing con links a todos los calendarios
+index.html              hub: Inicio · Marketing · Producción · Analytics · Bodega · Envíos
+calendars/calendar.html semana de contenido (día/semana, piezas, aprobación)
+bodega.html             bodega en 3D: casa ↔ tienda, traslados y recepción
+coleccion.html          Atelier: referencias y órdenes de colección (permiso 'collection')
+supplier.html           portal del proveedor por token (sin login)
+tienda.html             contador y meta diaria de la tienda física (por token)
+ruleta/sellos/cartas    juegos y fidelización de clientas (públicos, por token/celular)
+supabase/functions/     edge functions versionadas (las que no están aquí viven solo desplegadas)
+supabase/sql/           SQL aplicado, documentado por tema (vistas, insumos, seguridad, permisos…)
+tests/                  prueba de humo con Supabase simulado
+docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
 ```
 
-## Shopify — Tienda LUXUR
-- Dominio: luxurunited.myshopify.com
-- Moneda: COP (pesos colombianos)
-- Formatos de precio: siempre en COP, sin decimales (ej: $219,000)
-- MCP Server: Shopify Dev MCP para data de productos, órdenes, inventario
-- Queries clave:
-  - Ventas por día: `FROM sales SHOW gross_sales, net_sales, orders TIMESERIES day SINCE -7d UNTIL today`
-  - Top productos: `FROM sales SHOW gross_sales, orders GROUP BY product_title ORDER BY gross_sales DESC LIMIT 15 SINCE -7d UNTIL today`
-  - Productos activos: buscar con `status:active` ordenados por `UPDATED_AT`
-  - Inventario: revisar `totalInventory` y `variants.inventoryQuantity` por talla
+## Reglas que no se negocian
 
-## Pipeline de Producción LUXUR (Mayo 2026)
-### Entregados — Lanzados semana 1
-- Jean Men Deserve Less Negro
-- Jean Wide Leg Fit Washed Verde
-- Jean Wide Leg Fit Dirty Azul
+1. **Las vistas son la verdad.** Stock de casa = `bodega_stock`; casa vs tienda =
+   `bodega_casa_tienda`; qué está en producción = `pipeline_abierto`; cuánto insumo hay y falta =
+   `supply_stock` / `supply_balance`; cómo va una semana = `calendar_week_stats`; si los datos
+   están frescos = `sync_health`. El front no recalcula lo que una vista ya dice.
+2. **Permisos como datos.** Todo sale de `team_members` (`role`, `can_approve`, `perms`,
+   `aliases`, `active`). En el front solo existen `ME`, `TEAM`, `canonicalEmail()` y `hasPerm()`.
+   Prohibido escribir correos en el código. Dar acceso = una fila; quitarlo = `active = false`.
+3. **Lo que escribe datos de sistema corre como service role.** Los `rpc_update_*` /
+   `rpc_upsert_*` no son ejecutables por `anon` ni `authenticated`. La app escribe solo en tablas
+   operativas bajo RLS (`is_team_member()`).
+4. **Ciclo de vida automático.** `lifecycle_tick()` corre a diario: semanas con más de 7 días de
+   terminadas → `closed`; pipeline pendiente con más de 60 días de atraso → `vencido` (se reabre
+   o cancela desde el Tablero); lotes sin pendientes → `closed_at`. Nada se borra.
+5. **Insumos.** Necesidad por proveedor = Σ cantidad × `per_jean` sobre `pipeline_abierto` no
+   vencido y sin consumir. Garras solo aplican a la referencia que las lleva (`garra_id`); taches
+   solo a Createxa y van 2 por jean. El consumo se registra solo al llegar a proceso/lavandería/
+   terminación/entrega o al marcar `llego`.
+6. **Bodega.** Medellín en Shopify = casa + tienda. Casa es el libro mayor `bodega_moves`
+   (recepción, traslado, devolución, ajuste); tienda = Medellín − casa. `medellin_stock` se
+   fotografía cada 30 min. Un conteo físico genera ajustes, nunca sobreescribe.
+7. **Supabase por MCP: sin `drop`.** Las sentencias con `drop` (y `apply_migration`) piden una
+   confirmación que no llega a pantalla y se quedan colgadas. Usar `create or replace`, `alter …
+   add column if not exists`, `revoke`/`grant`, una sentencia lógica por llamada. Lo aplicado se
+   copia a `supabase/sql/<tema>.sql` en el mismo commit.
+8. **Al revocar permisos de una función, revocar también `from public`**: las funciones nacen con
+   EXECUTE para PUBLIC y revocar solo a `anon` no cambia nada.
+9. **Las consultoras externas no deben ver Fashionalytics ni FOLD.** Cuidado con capturas,
+   enlaces y lo que se comparte en reuniones.
+10. **Prueba de humo antes de publicar.** `npm test` abre cada página con Supabase simulado y
+    falla con cualquier error de JavaScript. Si se agrega una página, se agrega a `tests/smoke.mjs`.
 
-### Pre-órdenes abiertas (~15 días desde mayo 9)
-- Jean Estrellas Rosadas (restock)
-- Jean Estrellas Blancas (NUEVO — no abrir pre-orden)
-- Jean Men Deserve Less Azul (tiene inventario negativo = demanda real)
-- Jean LUXUR Riders (solo S:7 → agotar antes de restock)
-- Jean Estrella Negra (agotado)
+## Datos vivos y refrescos (pg_cron → `sync_call` → edge function → `sync_runs`)
 
-### Pipeline futuro
-- Jean Bordado Costado (~20 días)
-- Jean Piedras por Fuera Azul con Pretina (sin fecha)
-- Jean LUXUR OAYAMA (sin fecha)
-- Jean U Can Have Me sin Pretina (sin fecha)
-- Low Waist con Correa Café + Azul (entrega mayo)
+| Trabajo | Cada | Escribe |
+|---|---|---|
+| refresh-shopify | 30 min | `shopify_catalog`, `pos_daily`, `online_daily`, `avisame_requests`, `calendars.shopify_data` |
+| refresh-medellin (bodega-shopify snapshot) | 30 min | `medellin_stock` |
+| refresh-logistics | 15 min | `shipments` (Shopify + Envíoclick) |
+| refresh-channels | 1 h | `sales_channel_daily` |
+| refresh-demand | 6 h | `product_intent`, `store_funnel_daily`, `store_searches` |
+| inventory-alerts | 6× día | push a leads, `inventory_alerts_sent` |
+| daily-piece-digest | 7 am y 5 pm | push al equipo |
+| lifecycle-daily | 6:10 am | estados finales (regla 4) |
+| sync-collect | 5 min | cierra `sync_runs` con la respuesta HTTP |
 
-### Colección Destroyed (6 semanas — ~Jun 20)
-- Negro, Azul, Azul Claro, Arena
-- Tallas XS a XL
-- Campaña de lanzamiento completa planeada
+`sync_health` marca `stale` cuando el último éxito o el dato más nuevo supera 2× el intervalo
++ 10 min. El Inicio lo muestra en la píldora de sincronización.
 
-## Formato de Calendario Semanal
-Cada calendario HTML incluye:
-1. **Header** con brand, semana, y métricas clave
-2. **Grilla semanal** (7 columnas Lun-Dom) con eventos color-coded
-3. **Detalle día a día** con:
-   - Tipo de contenido exacto (Post carrusel, Reel, Stories)
-   - Número de slides/stories
-   - Copy/concepto para cada pieza
-   - Datos de inventario live de Shopify
-   - Tags y acciones de Shopify
-4. **Footer** con fecha de actualización
+## Convenciones de producto
 
-### Tipos de evento y colores:
-- **Lanzamiento**: fondo negro `#1a1a1a`, texto cream
-- **Pre-orden/Pauta**: fondo rosa `#f2d4d7`, texto negro
-- **Push/Cross-sell**: fondo cream dark `#dedad3`, texto negro
-- **Recap**: gradiente rosa-cream con borde
-- **Admin**: borde dashed, sin fondo
+- Idioma: español, copy de marca en Spanglish. Fechas y horas en Bogotá.
+- Formatos de contenido siempre explícitos: Post, Post carrusel, Reel, Stories, TikTok, Email,
+  WhatsApp. Cada día de la semana tiene contenido; no hay días vacíos.
+- Inventario por talla con semáforo: verde > 5, amarillo 1–5, rojo ≤ 0.
+- Moneda COP sin decimales (`$219,000`). Siempre con la foto del jean cuando hay producto.
+- Semana de contenido: LUN/MIÉ/VIE fuertes (Post + Reel + Stories), MAR/JUE complementarios,
+  SÁB cross-sell en stories, DOM recap. Al generar, primero data fresca de Shopify.
 
-### Estructura semanal preferida:
-- LUN: Contenido fuerte (lanzamiento o push principal) — Post + Reel + Stories
-- MAR: Contenido complementario (pre-orden, pauta) — Post + Stories
-- MIÉ: Contenido fuerte — Post + Reel + Stories
-- JUE: Contenido complementario — Post + Stories
-- VIE: Contenido fuerte — Post + Reel + Stories
-- SÁB: Cross-sell / stories ligeras — Stories
-- DOM: Recap semanal — Post + Stories
+## Qué sigue (estructural)
 
-## Convenciones
-- Idioma: Español con copy de marca en Spanglish
-- Siempre especificar el formato exacto: Post, Reel, Stories
-- Incluir datos de inventario live (talla:cantidad) con color coding
-- Tags de inventario: verde (ok, >5), amarillo (low, 1-5), rojo (out, ≤0)
-- Moneda siempre en COP sin decimales
-- Cada día DEBE tener contenido — no hay días vacíos
-- Al generar, siempre jalar data fresca de Shopify primero
+- Partir `index.html` (≈500 KB, un módulo) en CSS compartido, `core.js` y un módulo por sección.
+  Hacerlo con la prueba de humo como red; ver el plan en `docs/DECISIONS.md`.
+- Mover lo que no es LUXUR Ops (portal, pc, ruleta, sellos, cartas, wallet) a esquemas propios.
+- Borrar `allowed_emails` y las funciones `portal_*` sin dueño cuando haya ventana con confirmación.

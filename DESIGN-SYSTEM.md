@@ -1,204 +1,181 @@
-# LUXUR · Design System
+# LUXUR Ops · Design System — Q4 2026 «Trimestre dorado»
 
-Sistema de diseño de la app de operaciones de LUXUR United (producción, marketing y analytics).
-Este documento es la fuente de verdad: pégalo en Claude Design para que cualquier pantalla nueva
-salga idéntica a la app que ya existe.
+Sistema de diseño de la app de operaciones de LUXUR. Es la fuente de verdad para cualquier
+pantalla nueva: lo que está aquí es lo que ya existe en `index.html`, `calendar.html`,
+`bodega.html`, `coleccion.html` y `supplier.html`. Si una propuesta contradice esto, está mal
+aunque se vea bonita. (La versión anterior, con Cormorant y Outfit, quedó retirada en octubre
+de 2026: este documento la reemplaza por completo.)
 
 ---
 
 ## 0 · Contexto antes que estética
 
-Tres cosas definen cada decisión de este sistema. Si una propuesta las contradice, está mal
-aunque se vea bonita.
+**Se usa en el celular, de pie, en una bodega o en la tienda.** Móvil primero. Targets de 44px.
+El desktop es el móvil con más aire, no otra app.
 
-**Se usa en el celular, de pie, en una bodega.** Móvil primero siempre. Los targets se tocan con
-el pulgar (mínimo 44px de alto). El desktop es la versión ampliada del móvil, no al revés.
+**Quien lo usa es operativa, no analista.** Marca etapas, aprueba piezas, cuenta jeans, pide
+insumos. Una pantalla que obliga a estudiar fracasó.
 
-**Quien lo usa es operativa, no analista.** Va a marcar etapas, aprobar contenido y revisar
-cuánto falta. No va a interpretar tableros densos. Una pantalla que obliga a estudiar fracasó.
-
-**La marca es un jean, no un software.** El sistema se siente boutique: crema, rosa, serif en las
-cifras. Nunca azul corporativo, nunca gris SaaS.
+**La marca es un jean.** Crema, papel, rosa, tinta. Boutique, no SaaS. Siempre que haya
+producto, está la foto del jean.
 
 ---
 
 ## 1 · Color
 
-### Tokens
+### Tokens (`:root`)
 
 | Token | Hex | Qué es |
 |---|---|---|
-| `--cream` | `#edebe6` | Fondo de toda la app. Nunca blanco puro de fondo. |
-| `--cream-dark` | `#dedad3` | Fondo secundario: chips inactivos, separadores gruesos, borde superior neutro de tarjeta. |
-| `--rosa` | `#f2d4d7` | Acento suave: fondo de chip activo, encabezado de tabla, píldora de sección. |
-| `--rosa-hot` | `#e8a5ad` | Acento medio. Estados hover y elementos que piden atención sin ser alerta. |
-| `--rosa-deep` | `#d4848e` | Acento fuerte. Etiquetas de campo, foco, botón principal, valor destacado. |
-| `--black` | `#1a1a1a` | Texto principal y fondos invertidos (fila de total, botón sólido). |
-| `--grey` | `#7a7570` | Texto secundario. Es un gris cálido, sesgado a la crema — no uses `#888`. |
-| `--surface` | `#ffffff` | Superficie de tarjeta. El blanco solo aparece elevado sobre la crema. |
+| `--cream` | `#EDEBE6` | Fondo de página. Nunca blanco puro de fondo. |
+| `--paper` | `#FBFAF7` | Superficie de tarjeta, input, píldora. Es "blanco" sin serlo. |
+| `--cream-dark` | `#E6E2DC` | Suave: pistas, chips inactivos, separadores gruesos. |
+| `--line` | `#BDBAB3` | Línea cuando hace falta una. |
+| `--rosa` | `#EECDCC` | Acento suave: tarjeta de acción, chip activo, resaltado en el hero. |
+| `--rosa-hot` | `#E3A7AE` | Acento medio: hover, atención sin alarma. |
+| `--rosa-deep` | `#C9868E` | Acento de marca: botón principal rosa, foco, dato destacado. |
+| `--black` | `#1C1C1C` | Tinta: texto, hero oscuro, botón definitivo. |
+| `--ink-warm` | `#3A2E2E` | Tinta cálida para fondos oscuros con rosa encima. |
+| `--grey` | `#5A5A5A` | Texto secundario. |
 
-### Semánticos — reservados, no decorativos
+### Semánticos: reservados, nunca decorativos
 
 | Token | Hex | Significado único |
 |---|---|---|
-| `--green-ok` | `#5a7a4f` | A tiempo · inventario sano (más de 5 unidades) |
-| `--yellow-low` | `#c4a04a` | En riesgo · inventario bajo (1 a 5) |
-| `--red-out` | `#b8504a` | Atrasado · agotado (0 o negativo) |
+| `--green-ok` | `#5a7a4f` | A tiempo · stock sano (> 5) · sincronizado |
+| `--yellow-low` | `#c4a04a` | En riesgo · stock bajo (1–5) · atención |
+| `--red-out` | `#b8504a` | Atrasado · agotado (≤ 0) · falla |
 
-Estos tres nunca se usan por gusto estético. Si algo es verde, es porque está bien; si es rojo,
-alguien tiene que hacer algo hoy.
+Si algo es verde, está bien; si es rojo, alguien tiene que hacer algo hoy. Nada más usa esos tres.
 
 ### Reglas de color
 
-- El rosa es acento, no fondo de contenido. Nunca pongas un párrafo sobre `--rosa`.
-- El negro sólido se reserva para lo definitivo: el total de una tabla, el botón que ejecuta.
-- Máximo un elemento rosa profundo por bloque. Si todo grita, nada grita.
-- Nunca degradados. Se probaron y se quitaron: ensucian la crema.
+- El rosa es acento o superficie de **acción**, no fondo de lectura larga.
+- El negro sólido es para lo definitivo: el hero que resume, el botón que ejecuta.
+- Un solo elemento `--rosa-deep` por bloque.
+- **El único degradado permitido es el del hero oscuro** (rosa que entra por la esquina
+  superior derecha). En tarjetas, chips y botones: colores planos.
 
 ---
 
 ## 2 · Tipografía
 
-Cuatro familias, cada una con un trabajo exclusivo. Ninguna hace el trabajo de otra.
-
-```
-Montserrat        600            → SOLO el logotipo LUXUR
-Cormorant Garamond 700 / 900     → cifras grandes y títulos editoriales
-Outfit            300–600        → toda la interfaz y el texto corrido
-JetBrains Mono    400–500        → etiquetas, datos, tallas, códigos
-```
+Una familia para todo, un peso por trabajo. Montserrat solo para el logotipo.
 
 ```html
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,700;0,900;1,400&family=Montserrat:wght@500;600;700&family=Outfit:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@500;600;700&display=swap">
 ```
 
-**El logo es Montserrat SemiBold. Siempre. Nunca Cormorant, nunca otra.** Es la única regla del
-sistema que no admite excepción.
-
-### Escala
-
-| Rol | Familia | Tamaño / peso | Uso |
+| Rol | Fuente | Tamaño / peso | Detalle |
 |---|---|---|---|
-| Logo | Montserrat 600 | 38px · interletraje normal | Marca en el encabezado |
-| Cifra | Cormorant 700 | 42px móvil 32px · `line-height:.95` | El número de un indicador |
-| Título de sección | Outfit 700 | 20px · `-.02em` | "Tus tareas de hoy" |
-| Título de tarjeta | Outfit 600 | 15–16px | Nombre de referencia o lote |
-| Cuerpo | Outfit 300–400 | 14px · `line-height:1.5` | Texto corrido |
-| Meta | Outfit 500 | 12–13px · `--grey` | Fecha, proveedor, cantidad |
-| Etiqueta | JetBrains Mono 500 | 9–11px · `.16em` · MAYÚSCULAS | "EN PRODUCCIÓN", "STOCK ACTUAL" |
-| Dato | JetBrains Mono 400 | 10–12px | `S:7 · M:12`, `$219.000`, `OXAP-4421` |
+| Logo | Montserrat 600 | 22px | `letter-spacing: normal`. Nunca otra fuente, nunca tracking. |
+| Cifra grande | Poppins 300 | 42–48px · `line-height:.9–.95` | `letter-spacing:-.02em`. La cifra manda. |
+| Frase del hero | Poppins 300 | 23px · `line-height:1.25` | `<b>` 600 para lo que importa; `<em>` 600 en rosa para el dato. |
+| Título de hoja | Poppins 500 | 22px | `letter-spacing:-.01em` |
+| Título de tarjeta | Poppins 500–600 | 15–16px | Nombre de la referencia, del lote, de la clienta. |
+| Cuerpo | Poppins 400 | 14px · `line-height:1.5` | |
+| Meta | Poppins 400–500 | 12–13px · `--grey` | Fecha, proveedor, cantidad. |
+| Etiqueta (`.eyebrow`, `.k`) | Poppins 600 | 9.5–11px · MAYÚSCULAS | `letter-spacing:.14–.16em`. La firma del sistema. |
+| Número en tabla | Poppins 400–500 | 13–14px | `font-variant-numeric: tabular-nums` |
 
-La etiqueta en mono con interletraje ancho es la firma tipográfica del sistema: es lo que hace
-que un indicador se lea como ficha técnica de taller y no como widget.
+El cuerpo de página arranca en Poppins 300: lo que debe pesar se sube a 500/600, no al revés.
 
 ---
 
 ## 3 · Forma
 
-**Radios** — `10px` controles pequeños · `12px` miniatura de foto · `16px` tarjeta ·
-`18px` tarjeta grande · `999px` todo lo que sea chip, píldora o barra de navegación.
+**Radios** — `14px` input · `18–20px` tarjeta · `22px` tarjeta de semana · `26px` hero y hoja
+· `999px` píldora, chip, botón, barra de pestañas.
 
-**Sombras** — dos niveles y nada más:
+**Sombras** — una sola, casi invisible. Nada de sombras "elevadas": se probaron y la dueña las
+quitó ("estas sombras no me gustan").
 ```css
-/* reposo  */ box-shadow: 0 1px 3px rgba(0,0,0,.05);
-/* elevado */ box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 18px rgba(0,0,0,.05);
-/* foco    */ box-shadow: 0 0 0 3px rgba(212,132,142,.35);
+box-shadow: 0 1px 2px rgba(0,0,0,.04);     /* tarjeta, píldora, input */
+box-shadow: 0 0 0 3px rgba(201,134,142,.35); /* foco */
 ```
+La hoja que sube es la única excepción: `0 -10px 40px rgba(0,0,0,.18)` porque flota sobre todo.
 
-**Espaciado** — escala de 4: `4 · 8 · 12 · 14 · 18 · 24 · 32`. Separación entre tarjetas 14px,
-padding interno 16–20px, respiro entre secciones 24px.
+**Espaciado** — escala de 4: `4 · 8 · 10 · 12 · 14 · 16 · 20 · 24`. Separación entre tarjetas
+10px en riel, 14px en lista. Padding interno 14–20px. Respiro entre bloques 16–24px.
 
-**Bordes** — casi no hay. La separación la hace el color de fondo (blanco sobre crema), no una
-línea. Cuando se necesita: `1px solid rgba(0,0,0,.045)`.
+**Bordes** — casi no hay; separa el color de fondo (papel sobre crema). Cuando hace falta,
+`1px solid rgba(0,0,0,.08)`. Sin barras laterales de color en tarjetas: el estado va como punto
+sobre la foto o como texto.
 
 ---
 
-## 4 · Componentes
+## 4 · El lenguaje de pantalla
 
-### Tarjeta
-Blanco sobre crema, radio 16–18px, sombra de reposo, franja superior de 3px que codifica estado
-(`--cream-dark` neutro, `--rosa-deep` activo, `--red-out` atrasado). La franja es el único lugar
-donde el estado se codifica solo con color, y siempre va acompañada de texto dentro.
+Toda sección se lee en el mismo orden. Esto es lo que hace que la app se sienta una sola.
 
-### Indicador (KPI)
-Tarjeta blanca con: etiqueta mono en mayúsculas arriba, cifra en Cormorant grande, y una línea de
-apoyo en mono pequeño abajo. Cuatro por fila en desktop, dos en móvil. La cifra manda; el resto
-susurra.
+### 1. Hero que resume (`.sec-hero`)
+Tarjeta oscura, radio 26px, degradado rosa desde la esquina. Arriba una etiqueta `.k` (qué
+sección es), abajo **una frase** `.say` en Poppins 300 que responde la pregunta de la sección
+("Hay <em>3 jeans</em> por recibir en tienda y la casa tiene <b>412</b>"). Variante `.light`
+sobre rosa para estados tranquilos. Nunca dos frases, nunca una tabla dentro.
 
-### Chip
-Píldora de 999px. Inactivo: fondo blanco, borde `rgba(0,0,0,.08)`, texto `#555`.
-Activo: fondo `--rosa`, texto negro, sin borde. Alto mínimo 36px.
+### 2. Rieles (`.rail` + `.eyebrow`)
+Carruseles horizontales con `scroll-snap`. Cada riel lleva su etiqueta `.eyebrow` arriba y,
+cuando ayuda, un `.rail-hint` abajo ("desliza para ver más"). Dentro van tarjetas del mismo
+tipo: acciones (`.act-card`), producto, persona, lote, insumo.
 
-### Fila de lista
-Fondo blanco, 14–16px de padding, ícono o foto a la izquierda, título y meta apiladas al centro,
-chevron a la derecha. Se agrupan en un contenedor con radio 16px y `overflow:hidden`, separadas
-por 1px de crema. Toda la fila es tocable.
+### 3. Tarjeta de acción (`.act-card`)
+72% del ancho, máx. 280px, radio 20px. `.dark` para la acción principal (negro, texto crema),
+`.rosa` para las secundarias. Título corto + una línea `span` que dice qué va a pasar.
 
-### Estado de inventario
-Texto mono `S:7` con el color semántico. Nunca un punto de color solo: siempre dato + color.
+### 4. Pestañas de sección (`.sub-tabs[data-tabs]`)
+Píldora gris translúcida con botones `[data-tab]`; cada panel es `[data-panel="ns:tab"]`.
+Se conectan solas con `wireSubTabs()`. Máximo cinco pestañas; la primera es la que responde
+"¿qué tengo que hacer?".
 
-### Barra de progreso
-7px de alto, radio 4px, pista `rgba(0,0,0,.08)`, relleno `--rosa-deep`. Siempre acompañada de
-texto que diga en palabras dónde va ("Va en: Lavandería · etapa 4 de 6").
+### 5. Hoja que sube (`.need-sheet`)
+El detalle **siempre** vive aquí, nunca aplastado en la tarjeta. Fondo crema, radio 26px arriba,
+agarradera `.gr`, título h3 + `.sub`, bloques `.need-flow` (grilla etiqueta/valor con fila
+`.tot`), inputs `.sh-inp`, chips `.chips`, acciones `.sh-acts` con `.sh-btn` (la principal
+`.dark`), errores `.sh-err`. Cierra tocando el fondo o la X.
 
-### Botón principal
-Negro sólido, texto crema, radio 999px o 14px, alto mínimo 48px, ancho completo en móvil.
-Una sola acción principal visible por pantalla.
+### 6. Píldoras (`.pill`, `.sync-pill`)
+Filtros y estados compactos. Papel, radio 999px, 12px/600. La píldora de sincronización del
+Inicio usa el semáforo y abre su propia hoja.
 
-### Barra de pestañas
-Fija abajo, flotante con margen lateral de 16px, radio 999px, fondo blanco translúcido con blur.
-Ícono arriba, palabra abajo. La activa lleva el ícono sobre una píldora rosa.
-
-### Panel de detalle
-Hoja que sube desde abajo en móvil, centrada en desktop. Fondo crema, radio 24px arriba.
-El detalle vive aquí — no aplastado dentro de la tarjeta.
+### Producto
+Siempre con foto (`findCatalogPhoto` / `medellin_stock.image`). Tallas como chips
+`S 7 · M 12` coloreadas por el semáforo, y el número siempre junto al color.
 
 ---
 
 ## 5 · Reglas de la casa
 
-Estas nacieron de errores reales. Romperlas es repetirlos.
+Nacieron de errores reales. Romperlas es repetirlos.
 
-**Un badge por elemento.** Si una referencia tiene tres cosas que decir, se dice la más urgente.
-Las otras dos viven en el detalle.
-
-**El detalle es bajo demanda.** La pantalla inicial responde "¿qué tengo que hacer?" en un
-vistazo. El desglose aparece al tocar, nunca antes.
-
-**Nada de degradados.** Se quitaron de la app a propósito.
-
-**Cada pantalla tiene una acción obvia.** Si hay dos botones del mismo peso, uno sobra.
-
-**El estado se dice en palabras, no solo en color.** "2 semanas tarde" gana a un punto rojo.
-El color acompaña, no reemplaza.
-
-**Nunca un día vacío ni un estado vacío mudo.** Si no hay datos, el espacio explica qué falta y
-qué botón lo resuelve.
-
-**Los números son de verdad.** Nunca placeholder ni dato inventado en una maqueta: se usa
-inventario, fecha y precio reales. Un mockup con datos falsos toma decisiones falsas.
-
-**Pesos en COP sin decimales**, con punto de miles: `$219.000`. Tallas en mono: `XS · S · M · L · XL`.
+- **Primero la frase, después las tarjetas, el detalle al tocar.** Si la pantalla inicial
+  necesita una tabla, está mal planteada.
+- **Nada de tablas a la vista, ni bullets, ni separadores "·" en el texto.** Las listas se
+  convierten en tarjetas; la coma y el punto bastan.
+- **Un dato por tarjeta.** Lo urgente arriba; lo demás en la hoja.
+- **El estado se dice en palabras.** "2 semanas tarde" gana a un punto rojo. El color acompaña.
+- **Ningún estado vacío mudo.** El espacio explica qué falta y qué botón lo resuelve.
+- **Los números son de verdad.** Nunca placeholder: inventario, fecha y precio reales, en COP
+  sin decimales (`$219,000`).
+- **Sombras planas, bordes casi invisibles, un solo degradado (el hero).**
+- **Una acción obvia por pantalla.** Si hay dos botones del mismo peso, uno sobra.
 
 ---
 
 ## 6 · Voz
 
-Español, directo, en segunda persona. Spanglish solo en el copy de marca hacia la clienta
-("Men Deserve Less"), nunca en la interfaz interna.
-
-Los botones dicen qué pasa: **"Ya terminamos Corte"**, no "Confirmar". Los errores dicen qué
-pasó y cómo se arregla. Ninguna disculpa, ningún "¡Ups!".
-
-Un indicador se titula por lo que la persona reconoce — "Entrega próxima semana", no
-"Fulfillment ETA 7d".
+Español directo, en segunda persona; "Spanglish" solo en copy hacia la clienta. Los botones
+dicen qué pasa ("Confirmar recepción", "Registrar compra"), nunca "OK". Los errores dicen qué
+pasó y cómo se arregla. Los títulos se escriben como se habla: "Qué se pide", "En casa",
+"Sin despachar".
 
 ---
 
 ## 7 · Al diseñar una pantalla nueva
 
-1. ¿Qué pregunta responde en tres segundos? Eso va arriba y en Cormorant grande.
-2. ¿Cuál es la única acción? Ese es el botón negro.
-3. Todo lo demás: fila de lista o chip, y el detalle al tocar.
-4. Fondo crema, tarjetas blancas, un solo acento rosa profundo.
-5. Revisa en 390px de ancho antes que en cualquier otro tamaño.
+1. Escribe la frase del hero: ¿qué responde esta pantalla en tres segundos?
+2. Decide la acción única: esa es la `.act-card.dark`.
+3. Reparte el resto en rieles de tarjetas iguales; cada tarjeta abre una hoja.
+4. Fondo crema, tarjetas papel, un solo `--rosa-deep`, foto del jean si hay producto.
+5. Revisa a 390px antes que en cualquier otro ancho, con el pulgar, no con el mouse.
+6. Corre `npm test`: la página nueva entra a `tests/smoke.mjs`.

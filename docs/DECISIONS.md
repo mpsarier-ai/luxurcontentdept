@@ -1,0 +1,140 @@
+# Decisiones · LUXUR Ops
+
+Por qué las cosas son como son. Una entrada por decisión, con fecha, lo que se decidió, lo que
+se descartó y qué la haría cambiar. Si vas a deshacer una, agrega la entrada nueva; no borres
+la vieja.
+
+---
+
+## 2026-12 · Las vistas de Postgres son la única fuente de verdad
+
+**Decisión.** Todo cálculo que dos pantallas puedan responder distinto vive en una vista:
+`bodega_stock`, `bodega_casa_tienda`, `pipeline_abierto`, `supply_stock`, `supply_balance`,
+`calendar_week_stats`, `sync_health`. El front las lee y pinta; no suma ni filtra de nuevo.
+
+**Descartado.** Seguir calculando en JavaScript con los mismos `reduce` repetidos en
+`index.html` y `bodega.html`: ya habían divergido (el stock de casa daba distinto en el hub y
+en el 3D).
+
+**Cambiaría si…** una vista se vuelve lenta con el volumen. Entonces se materializa y se
+refresca por cron, pero sigue siendo la verdad.
+
+## 2026-12 · Ciclo de vida con estados finales y cierre automático
+
+**Decisión.** `calendars.status` termina en `closed`/`archived`; `product_pipeline.status`
+en `llego`/`cancelado`/`vencido`; `production_batches.closed_at`. `lifecycle_tick()` corre a
+diario y cierra lo que ya pasó (semanas con 7 días de terminadas, pipeline con 60 días de
+atraso, lotes sin pendientes). Nada se borra; `vencido` se reabre o cancela desde el Tablero.
+
+**Descartado.** Dejar que la persona cierre a mano: 28 semanas y 49 referencias atrasadas se
+acumularon porque nadie lo hace. Borrar: pierde historia y rompe referencias.
+
+**Cambiaría si…** el negocio necesita otros plazos. Son constantes al inicio de
+`lifecycle_tick()`.
+
+## 2026-12 · Lo que escribe datos de sistema corre como service role
+
+**Decisión.** Los `rpc_update_*`/`rpc_upsert_*` son ejecutables solo por `service_role`.
+`refresh-shopify` y `refresh-demand` pasaron a usar `SUPABASE_SERVICE_ROLE_KEY`. Las funciones
+de trigger no son ejecutables por la API. Siempre `revoke … from public` además de `anon`.
+
+**Descartado.** Confiar en que "nadie conoce el nombre del RPC": la anon key está en el HTML,
+cualquiera podía reescribir el catálogo.
+
+**Pendiente.** `portal_*` y `pc_*` siguen abiertas para `anon` porque no sabemos desde dónde se
+llaman (no están en este repo). Ubicar al llamador antes de revocar.
+
+## 2026-12 · Permisos como datos en `team_members`
+
+**Decisión.** `team_members` tiene `aliases`, `perms` y `active`. `team_me()` y `has_perm(p)`
+son las únicas puertas. En el front: `ME`, `TEAM`, `canonicalEmail()`, `hasPerm()`.
+`is_team_member()` e `is_collection_viewer()` leen la misma tabla.
+
+**Descartado.** Listas de correos en el código (`EMAIL_ALIASES`, `LAUNCH_OWNERS`,
+`PAYMENTS_VIEWERS`, `ALLOWED`, los tres correos dentro de `is_collection_viewer`) y la tabla
+paralela `allowed_emails`. Cada vez que alguien entraba con otro correo había que tocar cuatro
+archivos y una función.
+
+**Nota.** La cuenta de la tienda (`luxurunitedboutique@gmail.com`) quedó como `viewer` para no
+perder acceso; los selectores de responsable ya excluyen `viewer`.
+
+## 2026-12 · Observabilidad: `sync_runs` + `sync_health`
+
+**Decisión.** Cada cron pasa por `sync_call()`, que registra el disparo; `sync_collect()`
+recoge la respuesta de `net._http_response` cada 5 min; `sync_health` cruza con el dato más
+nuevo de la tabla destino y marca `stale`. El Inicio lo muestra.
+
+**Descartado.** Mirar los logs de edge functions a mano cuando "los números se ven viejos".
+Nadie lo hacía.
+
+## 2026-12 · Prueba de humo en CI; Netlify sigue publicando `main`
+
+**Decisión.** `tests/smoke.mjs` abre cada página con Supabase simulado (`tests/mock-supabase.js`)
+y falla con cualquier error de JavaScript. Corre en GitHub Actions en cada push y PR. **Regla de
+trabajo:** rama → PR → check en verde → merge. Netlify publica `main` sin build.
+
+**Descartado.** Mover el deploy a la Action para bloquear publicaciones rotas: duplica lo que
+Netlify ya hace bien y agrega un secreto más que cuidar. Si alguien mezcla con el check en
+rojo, el problema es de proceso, no de herramienta.
+
+**Qué no cubre.** Datos reales, Shopify, estilos. La prueba dice "no se rompió", no "quedó bonito".
+
+## 2026-12 · Supabase por MCP: sin `drop`, sin `apply_migration`
+
+**Decisión.** Desde esta sesión de Claude, las sentencias que piden confirmación (`drop`,
+`apply_migration`) se quedan colgadas porque el diálogo nunca llega a pantalla. Se usa
+`create or replace`, `add column if not exists`, `revoke`/`grant`, una sentencia lógica por
+llamada, y el SQL se copia a `supabase/sql/<tema>.sql` en el mismo commit.
+
+**Consecuencia.** Hay objetos legados sin borrar (`allowed_emails`, versiones viejas de
+funciones). Se limpian desde el panel de Supabase cuando haya ventana.
+
+## 2026-12 · Separar lo que no es LUXUR Ops: primero esquemas, después proyectos
+
+**Decisión.** `portal_*`, `pc_*`, `ruleta_*`, `sellos_*`, `cartas_*` y `wallet_*` comparten el
+proyecto porque comparten dominio, llaves y cron. El plan es moverlos a esquemas propios
+(`portal`, `juegos`) con sus propias políticas y, solo si alguno crece o lo usa un tercero, a un
+proyecto aparte.
+
+**Descartado por ahora.** Un proyecto por cosa: multiplica llaves, URLs y costos para seis
+personas.
+
+## 2026-12 · Partir el monolito `index.html` (plan, aún no ejecutado)
+
+**Estado.** `index.html` pesa ~500 KB con un solo módulo de ~7.700 líneas. Funciona, pero cada
+cambio arriesga otra sección y el navegador descarga todo para ver una pestaña.
+
+**Plan.**
+1. `assets/luxur.css`: tokens, tipografía y los componentes compartidos (hero, rieles, tarjetas,
+   hojas, píldoras). Las páginas sueltas (`bodega.html`, `coleccion.html`, `supplier.html`,
+   `calendar.html`) lo importan y dejan de copiar CSS.
+2. `assets/core.js`: cliente de Supabase (con el gancho `__mockSupabase`), sesión, `TEAM`/`ME`,
+   `canonicalEmail`, `hasPerm`, `escapeHtml`, formato COP/fechas, `wireSubTabs`, la hoja genérica.
+3. Un módulo por sección (`inicio.js`, `marketing.js`, `produccion.js`, `insumos.js`,
+   `analytics.js`, `bodega.js`, `envios.js`) con estado explícito exportado, no variables
+   globales compartidas a ciegas. `index.html` queda como cascarón que importa `core.js` y
+   carga cada sección cuando se abre.
+4. Una sección por commit, con `npm test` en verde entre cada una. Primero Envíos (la más
+   aislada), último Inicio (el que lee de todas).
+
+**Por qué no ya.** Hacerlo sin la prueba de humo era a ciegas. Ahora existe; va primero
+Envíos.
+
+## 2026-10 · Sistema Q4 «Trimestre dorado»
+
+**Decisión.** Poppins para todo (300 cifras, 600 etiquetas), Montserrat solo en el logo,
+paleta papel/crema/rosa/tinta, sombras planas, un solo degradado (el hero), lenguaje
+hero → rieles → hoja. Ver `DESIGN-SYSTEM.md`.
+
+**Descartado.** Cormorant + Outfit + JetBrains Mono, sombras elevadas, barras laterales de
+color en tarjetas, tablas a la vista, bullets y separadores "·".
+
+## 2026-10 · Bodega en 3D como juego de traslados
+
+**Decisión.** `bodega.html` modela la casa (una unidad de la casa real, sin carros) y la tienda
+(el bloque de concreto LUXUR). Un traslado vuela cajas de la casa a la tienda y queda pendiente
+hasta que alguien en tienda confirma la recepción; las diferencias generan ajustes, nunca
+sobreescriben.
+
+**Por qué.** Que mover inventario se sienta como mover cosas reales y que la confirmación sea
+un gesto obvio, no un campo más.
