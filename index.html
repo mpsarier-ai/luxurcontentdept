@@ -735,7 +735,8 @@
 </div>
 
 <script type="module">
-import { supabase, SUPABASE_URL, MONTH_ABBR, MONTH_SLUG, DOW_ABBR, escapeHtml, rtFmtD, shortNameFa, fmtMoneyShort, fmtCOP, team, loadTeam, canonicalEmail, hasPerm } from "./assets/core.js";
+import { app, supabase, SUPABASE_URL, FA_SIZE_ORDER, sizeOrderIndex, findCatalogPhoto, MONTH_ABBR, MONTH_SLUG, DOW_ABBR, escapeHtml, rtFmtD, shortNameFa, fmtMoneyShort, fmtCOP, team, loadTeam, canonicalEmail, hasPerm } from "./assets/core.js";
+import { loadBodega } from "./assets/bodega.js";
 import { loadShipments, shipmentIssue, getShipments, onShipmentsChanged } from "./assets/envios.js";
 
 // === Capacitor: procesar Universal Link cuando iOS abre la app con un magic link ===
@@ -843,7 +844,6 @@ const previewRange = document.getElementById('previewRange');
 const modalCancel = document.getElementById('modalCancel');
 const modalCreate = document.getElementById('modalCreate');
 
-let user = null;
 
 function showLogin(){ loginOverlay.classList.add('show'); setTimeout(() => loginEmail && loginEmail.focus(), 100); }
 function hideLogin(){ loginOverlay.classList.remove('show'); }
@@ -851,33 +851,30 @@ function hideLogin(){ loginOverlay.classList.remove('show'); }
 async function boot(){
   const { data: { session } } = await supabase.auth.getSession();
   if (session && session.user){
-    user = session.user;
+    app.user = session.user;
     enterApp();
   } else {
     showLogin();
   }
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_IN' && session && session.user){
-      user = session.user;
+      app.user = session.user;
       enterApp();
     } else if (event === 'SIGNED_OUT'){
-      user = null;
+      app.user = null;
       showLogin();
     }
   });
 }
 
-let catalog = [];
 let avisame = [];   // avisame_requests: demanda sin stock, desde los tags de Shopify
 let intent = [];    // product_intent: sesiones, carrito, checkout y compra por producto (30d)
 let funnel = [];    // store_funnel_daily: embudo diario de la tienda
 let searches = [];  // store_searches: qué buscan en la tienda y si encontraron
-let bodega = [];    // bodega_moves: libro mayor de la casa
-let bdKind = 'recepcion', bdSelected = null, bdMedellin = null;
 let dmTab = 'sin-stock';
 
 // Equipo y permisos: ver assets/core.js (team, loadTeam, canonicalEmail, hasPerm)
-function myName(){ return team.me && team.me.name ? team.me.name : (user && user.email ? user.email.split('@')[0] : ''); }
+function myName(){ return team.me && team.me.name ? team.me.name : (app.user && app.user.email ? app.user.email.split('@')[0] : ''); }
 
 // === Saludo por hora del día · "Bienvenida de vuelta, Sofía" ===
 async function setGreeting(u){
@@ -924,7 +921,7 @@ async function setGreeting(u){
 // === HUB BRIEF · tus tareas de hoy + a tener en cuenta ===
 async function loadDailyBrief(){
   const elT = document.getElementById('briefTasks');
-  if (!elT || !user) return;
+  if (!elT || !app.user) return;
   const now = new Date(Date.now() - 5*60*60*1000); // Bogotá UTC-5
   const DOWF = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   const MESF = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -952,7 +949,7 @@ async function loadDailyBrief(){
   const { data: pieces } = await supabase.from('calendar_pieces')
     .select('id,day,type,title,assignee,status,approved')
     .eq('calendar_id', cal.id).eq('day', dayKey).order('position');
-  const mine = (pieces||[]).filter(p => canonicalEmail(p.assignee) === canonicalEmail(user.email));
+  const mine = (pieces||[]).filter(p => canonicalEmail(p.assignee) === canonicalEmail(app.user.email));
   homeMine = mine; renderHomeHero().catch(e => console.warn('hero', e));
   let rowsHtml = mine.map(p => `<a class="brief-row" href="${link(p)}">
       <span class="brief-ico">${typeIco(p.type)}</span>
@@ -962,7 +959,7 @@ async function loadDailyBrief(){
 
   // Pauta: anuncios míos pendientes — hacer el creativo o subirlo a Meta
   try {
-    const me = canonicalEmail(user.email);
+    const me = canonicalEmail(app.user.email);
     const { data: myAds } = await supabase.from('launch_ads')
       .select('id,concept,format,creative_by,creative_done,upload_by,upload_done,launch_id');
     const pend = (myAds||[]).filter(a =>
@@ -1025,7 +1022,7 @@ function apbImage(p){
 }
 async function loadApprovalBoard(){
   const wrap = document.getElementById('briefApprovalsWrap'); const brief = document.querySelector('.hub-brief');
-  if (!wrap || !user) return;
+  if (!wrap || !app.user) return;
   apb.can = hasPerm('approve');
   if (!apb.can){ wrap.hidden = true; if (brief) brief.classList.add('no-board'); return; }
   wrap.hidden = false; if (brief) brief.classList.remove('no-board');
@@ -1043,7 +1040,7 @@ async function loadApprovalBoard(){
   apb.pieces = (rows || []).map(p => { const k = idx[p.calendar_id] || { w: 99, days: [] }; const di = k.days.findIndex(d => d.key === p.day); return { ...p, _w: k.w, _d: di < 0 ? 99 : di, _dayFull: di < 0 ? p.day : k.days[di].full }; })
     .sort((a, b) => a._w - b._w || a._d - b._d || (a.position || 0) - (b.position || 0));
   if (apb.filter && !apb.pieces.some(p => p.calendar_id === apb.filter)) apb.filter = null;
-  if (!catalog || !catalog.length){ try { const { data } = await supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle(); if (data && Array.isArray(data.products)) catalog = data.products; } catch(_) {} }
+  if (!app.catalog || !app.catalog.length){ try { const { data } = await supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle(); if (data && Array.isArray(data.products)) app.catalog = data.products; } catch(_) {} }
   renderApprovalBoard();
 }
 function renderApprovalBoard(){
@@ -1140,12 +1137,12 @@ document.addEventListener('keydown', e => {
 async function approveFromBoard(id){
   const p = apb.pieces.find(x => x.id === id); if (!p || !apb.can) return;
   const card = document.querySelector(`[data-apc="${CSS.escape(id)}"]`); if (card) card.classList.add('gone');
-  const { error } = await supabase.from('calendar_pieces').update({ approved: true, approved_by: user.email, status: 'listo', updated_at: new Date().toISOString() }).eq('id', id);
+  const { error } = await supabase.from('calendar_pieces').update({ approved: true, approved_by: app.user.email, status: 'listo', updated_at: new Date().toISOString() }).eq('id', id);
   if (error){ console.error('aprobar', error); if (card) card.classList.remove('gone'); alert('No se pudo aprobar: ' + error.message); return; }
   apb.pieces = apb.pieces.filter(x => x.id !== id);
   setTimeout(renderApprovalBoard, 220);
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && apb.can) loadApprovalBoard().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && app.user && apb.can) loadApprovalBoard().catch(() => {}); });
 
 // === Avísame · demanda real sin stock ===
 // Cada clienta que pide aviso en la tienda queda etiquetada en Shopify como
@@ -1157,7 +1154,7 @@ function slugTitle(t){
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 function catalogByHandle(handle){
-  return (catalog || []).find(p => (p.handle || slugTitle(p.title)) === handle) || null;
+  return (app.catalog || []).find(p => (p.handle || slugTitle(p.title)) === handle) || null;
 }
 async function loadAvisame(){
   const [a, i, f, q] = await Promise.all([
@@ -1332,7 +1329,7 @@ function totalInProduction(){
 }
 function jeanStockUnits(){
   let n = 0;
-  (catalog || []).forEach(p => { if ((p.title || '').toUpperCase().startsWith('JEAN')) (p.sizes || []).forEach(sz => { n += Math.max(0, sz.available ?? 0); }); });
+  (app.catalog || []).forEach(p => { if ((p.title || '').toUpperCase().startsWith('JEAN')) (p.sizes || []).forEach(sz => { n += Math.max(0, sz.available ?? 0); }); });
   return n;
 }
 function renderCoverage(){
@@ -1376,7 +1373,7 @@ function rotationOf(p){
 function renderRotation(){
   const el = document.getElementById('rotList'), hint = document.getElementById('rotHint');
   if (!el) return;
-  const all = (catalog || []).filter(p => /^JEAN[\s·\-]/i.test((p.title || '').trim())).map(rotationOf).filter(Boolean);
+  const all = (app.catalog || []).filter(p => /^JEAN[\s·\-]/i.test((p.title || '').trim())).map(rotationOf).filter(Boolean);
   const by = { slow: [], rota: [], nuevo: [] };
   all.forEach(r => by[r.cls].push(r));
   const units = k => by[k].reduce((n, r) => n + r.stock, 0);
@@ -1424,221 +1421,7 @@ document.addEventListener('click', e => {
   renderRotation();
 });
 
-// === Bodega Casa · recepción y traslados ===
-// La casa es una sub-ubicación de LUXUR Medellín. Shopify no la conoce: lo que
-// hay en Shopify Medellín es casa + tienda. Aquí se lleva el libro de la casa.
-const BODEGA_FN = SUPABASE_URL + '/functions/v1/bodega-shopify';
-// Los saldos salen de las vistas bodega_stock (casa) y bodega_casa_tienda (Medellín = casa + tienda)
-async function loadBodega(){
-  const [{ data, error }, st, ct] = await Promise.all([
-    supabase.from('bodega_moves').select('*').order('created_at', { ascending: false }).limit(300),
-    supabase.from('bodega_stock').select('*'),
-    supabase.from('bodega_casa_tienda').select('*')
-  ]);
-  if (error){ console.warn('bodega:', error.message); return; }
-  bodega = data || [];
-  bodegaStockRows = st.data || [];
-  casaTienda = ct.data || [];
-  renderBodega(); renderQuantities();
-}
-let bodegaStockRows = [];   // vista bodega_stock
-let casaTienda = [];        // vista bodega_casa_tienda
-function tiendaOf(gid, size){ const r = casaTienda.find(x => x.product_gid === gid && x.size === size); return r ? r.tienda : null; }
-// ═══ Bodega · cantidades casa vs tienda ═══
-function quantityRows(){
-  const stock = bodegaStock();
-  const byProd = new Map();
-  for (const m of casaTienda){
-    const e = byProd.get(m.product_gid) || { gid: m.product_gid, title: m.title, image: m.image, sizes: [], casa: 0, tienda: 0, med: 0, low: 0, odd: 0 };
-    const casa = m.casa, tienda = m.tienda;
-    e.sizes.push({ size: m.size, casa, tienda, med: m.medellin, low: tienda <= 0 && casa > 0, odd: casa > m.medellin });
-    e.casa += casa; e.tienda += tienda; e.med += m.medellin; if (tienda <= 0 && casa > 0) e.low++; if (casa > m.medellin) e.odd++;
-    byProd.set(m.product_gid, e);
-  }
-  // referencias con casa pero que no están en Medellín
-  for (const s of stock){ if (s.casa > 0 && !byProd.has(s.gid)){ const e = byProd.get(s.gid) || { gid: s.gid, title: s.title, image: (catalog.find(c => c.gid === s.gid) || {}).image, sizes: [], casa: 0, tienda: 0, med: 0, low: 0, odd: 1 }; e.sizes.push({ size: s.size, casa: s.casa, tienda: 0, med: 0, low: false, odd: true }); e.casa += s.casa; byProd.set(s.gid, e); } }
-  return [...byProd.values()].map(p => { p.sizes.sort((a, b) => sizeOrderIndex(a.size) - sizeOrderIndex(b.size)); return p; });
-}
-function qtCard(p){
-  return `<button class="qtc" data-qt="${escapeHtml(p.gid)}">
-    <div class="hd">${p.image ? `<img src="${escapeHtml(p.image)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}<div style="min-width:0"><div class="n">${p.casa}<small>casa</small> <span style="color:var(--line)">/</span> ${p.tienda}<small>tienda</small></div><div class="t">${escapeHtml(shortNameFa(p.title))}</div></div></div>
-    <div class="rows">${p.sizes.map(s => `<div class="row ${s.low ? 'low' : s.odd ? 'odd' : ''}"><b>${escapeHtml(s.size)}</b><span><i>${s.casa}</i> casa</span><span><i>${s.tienda}</i> tienda</span></div>`).join('')}</div>
-    ${p.low ? `<div class="w">${p.low === 1 ? 'Una talla' : p.low + ' tallas'} en cero en la tienda y hay en casa</div>` : p.odd ? '<div class="w" style="color:#8a6d20">La casa tiene más que Medellín, revisar conteo</div>' : ''}
-  </button>`;
-}
-function renderQuantities(){
-  const all = document.getElementById('qtAll'), low = document.getElementById('qtLow'); if (!all) return;
-  const q = (document.getElementById('qtSearch').value || '').trim().toLowerCase();
-  let rows = quantityRows();
-  if (q) rows = rows.filter(p => (p.title || '').toLowerCase().includes(q));
-  const lows = rows.filter(p => p.low > 0).sort((a, b) => b.low - a.low);
-  document.getElementById('qtLowMeta').textContent = lows.length ? `${lows.length}` : 'nada pendiente';
-  low.innerHTML = lows.length ? lows.slice(0, 20).map(qtCard).join('') : `<div class="fa-empty" style="flex:1 0 100%">${casaTienda.length ? 'La tienda tiene de todo lo que hay en la casa' : 'Todavía no hay foto de Shopify Medellín'}</div>`;
-  const rest = rows.filter(p => p.med > 0 || p.casa > 0).sort((a, b) => (b.casa - a.casa) || (b.med - a.med));
-  document.getElementById('qtMeta').textContent = `${rest.length} referencias`;
-  const lim = window.__qtAll ? 400 : 24;
-  all.innerHTML = rest.slice(0, lim).map(qtCard).join('') + (rest.length > lim ? `<button class="qtc" id="qtMore" style="align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);box-shadow:none;color:var(--grey)">${rest.length - lim} más</button>` : '') || '<div class="fa-empty" style="flex:1 0 100%">Sin referencias</div>';
-  const upd = casaTienda.length ? casaTienda.reduce((m, x) => x.foto_shopify > m ? x.foto_shopify : m, '') : '';
-  document.getElementById('qtHint').textContent = upd ? `Shopify Medellín es casa más tienda, foto de las ${new Date(upd).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}. Toca una referencia para contar, trasladar o devolver` : 'Shopify Medellín es casa más tienda. La tienda se calcula como Medellín menos lo que hay en la casa';
-  document.querySelectorAll('[data-qt]').forEach(b => b.addEventListener('click', () => openQtSheet(b.getAttribute('data-qt'))));
-  const more = document.getElementById('qtMore'); if (more) more.addEventListener('click', () => { window.__qtAll = true; renderQuantities(); });
-}
-function openQtSheet(gid){
-  const p = quantityRows().find(x => x.gid === gid); if (!p) return;
-  const body = document.getElementById('qtSheetBody');
-  body.innerHTML = `<div class="gr"></div>
-    <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${p.image ? `<img src="${escapeHtml(p.image)}" alt="" style="width:72px;height:96px;border-radius:14px;object-fit:cover;flex:none">` : ''}<div><h3>${escapeHtml(shortNameFa(p.title))}</h3><div class="sub" style="margin:0">${p.casa} en casa, ${p.tienda} en tienda, ${p.med} en Shopify Medellín</div></div></div>
-    <div class="sh-lbl">Cuántas hay en la casa (conteo)</div>
-    <div class="qty-grid">${p.sizes.map(s => `<label><b>${escapeHtml(s.size)}</b><input type="number" inputmode="numeric" min="0" value="${s.casa}" data-qt-size="${escapeHtml(s.size)}" data-qt-prev="${s.casa}"><small>tienda ${s.tienda}</small></label>`).join('')}</div>
-    <div class="sh-err" id="qtErr"></div>
-    <div class="sh-acts"><button class="sh-btn primary" id="qtSaveCount">Guardar conteo</button></div>
-    <div class="sh-acts" style="margin-top:8px"><button class="sh-btn" data-qt-act="traslado">Trasladar a tienda</button><button class="sh-btn" data-qt-act="devolucion">Devolver a casa</button><button class="sh-btn" data-qt-act="recepcion">Recibir lote</button></div>`;
-  body.querySelectorAll('[data-qt-act]').forEach(b => b.addEventListener('click', () => { document.getElementById('qtSheet').classList.remove('on'); openBodegaModal(b.getAttribute('data-qt-act'), p.title); }));
-  document.getElementById('qtSaveCount').addEventListener('click', async () => {
-    const err = document.getElementById('qtErr'); err.textContent = '';
-    const rows = [...body.querySelectorAll('[data-qt-size]')].map(i => ({ size: i.getAttribute('data-qt-size'), now: parseInt(i.value, 10) || 0, prev: parseInt(i.getAttribute('data-qt-prev'), 10) || 0 })).filter(r => r.now !== r.prev)
-      .map(r => ({ kind: 'ajuste', product_gid: p.gid, product_title: p.title, size: r.size, qty: Math.abs(r.now - r.prev), from_loc: r.now > r.prev ? 'conteo' : 'casa', to_loc: r.now > r.prev ? 'casa' : 'conteo', note: `Conteo: de ${r.prev} a ${r.now}`, created_by: canonicalEmail(user.email) }));
-    if (!rows.length){ err.textContent = 'No cambió ninguna talla.'; return; }
-    const btn = document.getElementById('qtSaveCount'); btn.disabled = true; btn.textContent = 'Guardando…';
-    const { error } = await supabase.from('bodega_moves').insert(rows);
-    btn.disabled = false; btn.textContent = 'Guardar conteo';
-    if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
-    document.getElementById('qtSheet').classList.remove('on'); await loadBodega();
-  });
-  document.getElementById('qtSheet').classList.add('on');
-}
-document.addEventListener('click', e => {
-  if (e.target.closest('[data-qt-close]')) document.getElementById('qtSheet')?.classList.remove('on');
-  if (e.target.id === 'qtCountBtn'){ const s = document.getElementById('qtSearch'); s.placeholder = 'Escribe la referencia y toca su tarjeta para contarla'; s.focus(); }
-});
-document.addEventListener('input', e => { if (e.target.id === 'qtSearch') renderQuantities(); });
-function bodegaStock(){
-  return bodegaStockRows.map(r => ({ gid: r.product_gid, title: r.product_title, size: r.size, casa: r.en_casa, last: r.ultimo_movimiento }));
-}
-function renderBodega(){
-  const el = document.getElementById('bdList'), hist = document.getElementById('bdHist'), hero = document.getElementById('bdHero');
-  if (!el) return;
-  const stock = bodegaStock();
-  const enCasa = stock.reduce((n, x) => n + Math.max(0, x.casa), 0);
-  const refs = new Set(stock.filter(x => x.casa > 0).map(x => x.gid || x.title)).size;
-  const weekAgo = Date.now() - 7 * 86400000;
-  const recib7 = bodega.filter(r => r.kind === 'recepcion' && new Date(r.created_at) > weekAgo).reduce((n, r) => n + r.qty, 0);
-  const tras7 = bodega.filter(r => r.kind === 'traslado' && new Date(r.created_at) > weekAgo).reduce((n, r) => n + r.qty, 0);
-  const lastRec = bodega.find(r => r.kind === 'recepcion');
-  if (hero){
-    let s = enCasa ? `En la casa hay <b>${enCasa}</b> ${enCasa === 1 ? 'unidad' : 'unidades'} de <b>${refs}</b> ${refs === 1 ? 'referencia' : 'referencias'}.` : `La casa está <b>vacía</b>.`;
-    if (recib7 || tras7) s += ` Esta semana ${recib7 ? `llegaron <b>${recib7}</b>` : ''}${recib7 && tras7 ? ' y ' : ''}${tras7 ? `pasaron <b>${tras7}</b> a la tienda` : ''}.`;
-    if (lastRec) s += ` Última recepción: <em>${escapeHtml(shortNameFa(lastRec.product_title))}</em>, ${rtFmtD(lastRec.created_at.slice(0,10))}.`;
-    else s += ' Cuando llegue un lote, tócalo en <em>Recibir lote</em>.';
-    hero.innerHTML = `<div class="k">Bodega casa</div><p class="say">${s}</p>`;
-  }
-  // Movimientos
-  if (hist){
-    hist.innerHTML = bodega.length ? bodega.slice(0, 40).map(r => {
-      const img = findCatalogPhoto(r.product_title, r.product_gid);
-      const inn = r.to_loc === 'casa';
-      return `<div class="bdc mv ${inn ? 'in' : ''}">
-        <div class="hd">${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
-          <div style="min-width:0"><div class="n">${inn ? '+' : '−'}${r.qty}<small>${inn ? 'a casa' : 'a tienda'}</small></div><div class="t">${escapeHtml(shortNameFa(r.product_title))}, talla ${escapeHtml(r.size)}</div></div></div>
-        <div class="s">${r.kind === 'recepcion' ? 'Recibido' : r.kind === 'traslado' ? 'Casa a tienda' : 'Ajuste'}${r.batch_name ? ', ' + escapeHtml(r.batch_name) : ''}, ${rtFmtD(r.created_at.slice(0,10))}${r.created_by ? ', ' + escapeHtml(r.created_by.split('@')[0]) : ''}${r.kind === 'recepcion' ? (r.shopify_synced ? ', sumó en Shopify' : r.shopify_error ? ', Shopify no sumó' : '') : ''}</div>
-      </div>`;
-    }).join('') : '<div class="fa-empty" style="flex:1 0 100%">Sin movimientos todavía</div>';
-  }
-  // En casa: agrupado por producto, con tallas
-  const byProd = new Map();
-  for (const x of stock){ if (x.casa <= 0) continue; const k = x.gid || x.title; const e = byProd.get(k) || { gid: x.gid, title: x.title, sizes: [], total: 0 }; e.sizes.push(x); e.total += x.casa; byProd.set(k, e); }
-  const list = [...byProd.values()].sort((a, b) => b.total - a.total);
-  if (!list.length){ el.innerHTML = '<div class="fa-empty" style="flex:1 0 100%">La casa está vacía</div>'; return; }
-  el.innerHTML = list.map(p => {
-    const img = findCatalogPhoto(p.title, p.gid);
-    p.sizes.sort((a, b) => sizeOrderIndex(a.size) - sizeOrderIndex(b.size));
-    return `<div class="bdc">
-      <div class="hd">${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
-        <div style="min-width:0"><div class="n">${p.total}<small>en casa</small></div><div class="t">${escapeHtml(shortNameFa(p.title))}</div></div></div>
-      <div class="sz">${p.sizes.map(x => `<i>${escapeHtml(x.size)} ${x.casa}</i>`).join('')}</div>
-      <button class="go" data-bd-move="${escapeHtml(p.gid || '')}" data-bd-title="${escapeHtml(p.title)}">Trasladar a tienda</button>
-    </div>`;
-  }).join('');
-  el.querySelectorAll('[data-bd-move]').forEach(b => b.addEventListener('click', () => openBodegaModal('traslado', b.getAttribute('data-bd-title'))));
-}
-async function openBodegaModal(kind, presetTitle){
-  bdKind = kind; bdSelected = null; bdMedellin = null;
-  document.getElementById('bdModalTitle').textContent = kind === 'recepcion' ? 'Recibir lote' : kind === 'devolucion' ? 'Devolver a la casa' : 'Trasladar a tienda';
-  document.getElementById('bdModalHelp').textContent = kind === 'recepcion'
-    ? 'Llega producción a la casa. Se suma en la casa y, si quieres, también en Shopify Medellín.'
-    : kind === 'devolucion' ? 'Vuelve de la tienda a la casa. Shopify no cambia.' : 'Sale de la casa hacia la tienda. Shopify no cambia: Medellín ya lo tenía.';
-  document.getElementById('bdBatchLabel').hidden = kind !== 'recepcion';
-  document.getElementById('bdBatch').hidden = kind !== 'recepcion';
-  document.getElementById('bdSyncLabel').hidden = kind !== 'recepcion';
-  document.getElementById('bdError').textContent = '';
-  document.getElementById('bdBatch').value = '';
-  const inp = document.getElementById('bdProduct'); inp.value = presetTitle || '';
-  document.getElementById('bdModal').classList.add('open');
-  if (presetTitle) await bodegaPickProduct(presetTitle); else { document.getElementById('bdSizes').innerHTML = '<span class="brief-empty">Elige un producto</span>'; document.getElementById('bdStockHint').textContent = ''; }
-  setTimeout(() => inp.focus(), 50);
-}
-async function bodegaPickProduct(title){
-  const p = (catalog || []).find(x => (x.title || '').toLowerCase() === (title || '').toLowerCase());
-  const box = document.getElementById('bdSizes'), hint = document.getElementById('bdStockHint');
-  if (!p){ bdSelected = null; box.innerHTML = '<span class="brief-empty">No está en el catálogo</span>'; hint.textContent = ''; return; }
-  bdSelected = p;
-  const casa = bodegaStock().filter(x => (x.gid || x.title) === (p.gid || p.title));
-  const casaOf = sz => (casa.find(x => x.size === sz) || {}).casa || 0;
-  const sizes = [...(p.sizes || [])].sort((a, b) => sizeOrderIndex(a.size) - sizeOrderIndex(b.size));
-  box.innerHTML = sizes.map(x => `<label class="bd-sz"><b>${escapeHtml(x.size)}</b><small>${bdKind === 'traslado' ? casaOf(x.size) + ' en casa' : bdKind === 'devolucion' ? tiendaOf(p.gid, x.size) + ' en tienda' : 'casa ' + casaOf(x.size)}</small><input type="number" inputmode="numeric" min="0" ${bdKind === 'traslado' ? 'max="' + casaOf(x.size) + '"' : ''} placeholder="0" data-bd-size="${escapeHtml(x.size)}"></label>`).join('');
-  hint.textContent = 'consultando Shopify Medellín…';
-  try {
-    const r = await fetch(BODEGA_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stock', product_gid: p.gid }) });
-    const j = await r.json();
-    if (j.sizes){ bdMedellin = j.sizes; hint.textContent = 'Shopify Medellín: ' + j.sizes.map(x => `${x.size} ${x.available}`).join(' · '); }
-    else hint.textContent = 'Shopify Medellín: sin datos';
-  } catch(_) { hint.textContent = 'Shopify Medellín: sin conexión'; }
-}
-async function saveBodegaMove(){
-  const err = document.getElementById('bdError'); err.textContent = '';
-  if (!bdSelected){ err.textContent = 'Elige un producto del catálogo.'; return; }
-  const lines = [...document.querySelectorAll('[data-bd-size]')].map(i => ({ size: i.getAttribute('data-bd-size'), qty: parseInt(i.value, 10) || 0 })).filter(l => l.qty > 0);
-  if (!lines.length){ err.textContent = 'Pon al menos una unidad en alguna talla.'; return; }
-  if (bdKind === 'traslado'){
-    const casa = bodegaStock().filter(x => (x.gid || x.title) === (bdSelected.gid || bdSelected.title));
-    const bad = lines.find(l => l.qty > ((casa.find(x => x.size === l.size) || {}).casa || 0));
-    if (bad){ err.textContent = `En la casa no hay ${bad.qty} de la talla ${bad.size}.`; return; }
-  }
-  const btn = document.getElementById('bdSave'); btn.disabled = true; btn.textContent = 'Guardando…';
-  const sync = bdKind === 'recepcion' && document.getElementById('bdSync').checked;
-  const batch = document.getElementById('bdBatch').value.trim() || null;
-  const rows = [];
-  for (const l of lines){
-    let synced = false, serr = null;
-    if (sync){
-      try {
-        const r = await fetch(BODEGA_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'adjust', product_gid: bdSelected.gid, size: l.size, delta: l.qty, reason: 'received' }) });
-        const j = await r.json(); if (j.ok) synced = true; else serr = j.error || 'error';
-        if (j.needs_scope){ err.textContent = 'Shopify no dejó sumar: la app necesita el permiso write_inventory. Se guardó en la casa igual.'; }
-      } catch(e){ serr = String(e); }
-    }
-    rows.push({ kind: bdKind, product_gid: bdSelected.gid, product_title: bdSelected.title, size: l.size, qty: l.qty,
-      from_loc: bdKind === 'recepcion' ? 'proveedor' : bdKind === 'devolucion' ? 'tienda' : 'casa', to_loc: bdKind === 'traslado' ? 'tienda' : 'casa',
-      batch_name: batch, shopify_synced: synced, shopify_error: serr, created_by: canonicalEmail(user.email) });
-  }
-  const { error } = await supabase.from('bodega_moves').insert(rows);
-  if (!error && bdKind === 'traslado'){
-    // la tienda confirma la caja en bodega.html
-    await supabase.from('bodega_transfers').insert({ created_by: canonicalEmail(user.email), lines: lines.map(l => ({ product_gid: bdSelected.gid, product_title: bdSelected.title, size: l.size, qty: l.qty })) });
-  }
-  btn.disabled = false; btn.textContent = 'Guardar';
-  if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
-  if (!err.textContent) document.getElementById('bdModal').classList.remove('open');
-  await loadBodega();
-}
-document.addEventListener('click', e => {
-  if (e.target.id === 'bdReceiveBtn') return openBodegaModal('recepcion');
-  if (e.target.id === 'bdMoveBtn') return openBodegaModal('traslado');
-  if (e.target.id === 'bdReturnBtn') return openBodegaModal('devolucion');
-  if (e.target.id === 'bdSave') return saveBodegaMove();
-});
-document.addEventListener('change', e => { if (e.target.id === 'bdProduct') bodegaPickProduct(e.target.value); });
-
+// Bodega: ver assets/bodega.js
 // Envíos: ver assets/envios.js
 
 // === Lanzamientos nuevos · derivados del catálogo de Shopify ===
@@ -1655,7 +1438,7 @@ function daysSinceCreated(p){
   return Math.max(0, Math.floor((Date.now() - 5 * 3600_000 - t) / 86400_000));
 }
 function newCatalogProducts(){
-  return (catalog || []).filter(p => daysSinceCreated(p) <= LAUNCH_NEW_DAYS)
+  return (app.catalog || []).filter(p => daysSinceCreated(p) <= LAUNCH_NEW_DAYS)
     .sort((a, b) => daysSinceCreated(a) - daysSinceCreated(b));
 }
 
@@ -1663,7 +1446,7 @@ function renderBriefLaunches(){
   const tasksEl = document.getElementById('briefTasks');
   const wrap = document.getElementById('briefLaunchWrap');
   const el = document.getElementById('briefLaunches');
-  if (!tasksEl || !wrap || !el || !user) return;
+  if (!tasksEl || !wrap || !el || !app.user) return;
   const news = newCatalogProducts();
 
   // Tareas pendientes de Isa y Paulina: fotos y stock
@@ -1696,7 +1479,7 @@ function renderBriefLaunches(){
 
 // Abre la ficha del lanzamiento (fotos, contenido, pauta, Shopify); la crea si no existe.
 async function openLaunchForProduct(gid){
-  const p = (catalog || []).find(x => x.gid === gid);
+  const p = (app.catalog || []).find(x => x.gid === gid);
   if (!p) return;
   let l = (launches || []).find(x => x.product_gid === gid);
   if (!l){
@@ -1710,7 +1493,7 @@ async function openLaunchForProduct(gid){
   openLaunchSheet(l.id);
 }
 
-// Alertas del brief · derivadas de catalog + pipeline + batches (globals ya cargados)
+// Alertas del brief · derivadas de app.catalog + pipeline + batches (globals ya cargados)
 function renderBriefAlerts(){
   renderBriefLaunches();
   const el = document.getElementById('briefAlerts');
@@ -1722,7 +1505,7 @@ function renderBriefAlerts(){
   // Mismo análisis que el dashboard de referencias (faAnalyze + guards), para
   // que Inicio y Analytics nunca se contradigan. Solo jeans, como el dashboard.
   const isJean = t => /^JEAN[\s·\-]/i.test((t || '').trim());
-  const analyzed = (catalog || [])
+  const analyzed = (app.catalog || [])
     .filter(p => isJean(p.title) && ((p.total ?? 0) !== 0 || (p.units30d_native ?? p.units30d ?? p.units7d ?? p.orders7d ?? 0) > 0))
     .map(p => ({ p, a: faAnalyze(p) }));
   const u30s = analyzed.map(x => x.a.u30).filter(v => v > 0).sort((a,b) => a-b);
@@ -1818,7 +1601,7 @@ function renderBriefPayments(){
     return s ? Number(s.cost) : 0;
   };
   const allCosts = [];
-  (catalog||[]).forEach(p => {
+  (app.catalog||[]).forEach(p => {
     if (!(p.title||'').toUpperCase().startsWith('JEAN') || !Array.isArray(p.sizes)) return;
     p.sizes.forEach(sz => { if (Number(sz.cost) > 0) allCosts.push(Number(sz.cost)); });
   });
@@ -1826,7 +1609,7 @@ function renderBriefPayments(){
   const unitCostFor = (e) => {
     if (e.unit_cost) return Number(e.unit_cost);
     const name = (e.product_name || e.name || '').toLowerCase();
-    const m = (catalog||[]).find(p => (e.product_gid && p.gid === e.product_gid) || (name && (p.title||'').toLowerCase() === name));
+    const m = (app.catalog||[]).find(p => (e.product_gid && p.gid === e.product_gid) || (name && (p.title||'').toLowerCase() === name));
     if (m){ const c = productCostOf(m); if (c > 0) return c; }
     const sup = suppliers.find(x => x.id === e.supplier_id);
     if (sup && sup.default_unit_cost && Number(sup.default_unit_cost) !== DEFAULT_COST_COP) return Number(sup.default_unit_cost);
@@ -1930,11 +1713,11 @@ function renderBriefPayments(){
 
 async function enterApp(){
   hideLogin();
-  if (editorList) editorList.textContent = user.email;
+  if (editorList) editorList.textContent = app.user.email;
   await loadTeam();          // primero el equipo: canonicalEmail/hasPerm dependen de esto
-  setGreeting(user);
+  setGreeting(app.user);
   // Push notifications (solo iOS nativo, no-op en web)
-  registerPushNotifications(user.email).catch(e => console.warn('push init', e));
+  registerPushNotifications(app.user.email).catch(e => console.warn('push init', e));
   // Hub home con los 4 tiles. Solo auto-redirect si la URL trae ?go=current explícito.
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.get('go') === 'current'){
@@ -2025,9 +1808,9 @@ window.addEventListener('hashchange', () => {
 
 async function loadProductStatus(){
   const { data } = await supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle();
-  catalog = (data && Array.isArray(data.products)) ? data.products : [];
+  app.catalog = (data && Array.isArray(data.products)) ? data.products : [];
   const dl = document.getElementById('catalogList');
-  if (dl) dl.innerHTML = catalog.map(p => `<option value="${escapeHtml(p.title)}">`).join('');
+  if (dl) dl.innerHTML = app.catalog.map(p => `<option value="${escapeHtml(p.title)}">`).join('');
   renderProductStatus();
   // El KPI "Stock actual" de Producción lee el catálogo — recalculá si el
   // pipeline ya renderizó antes de que el catálogo llegara (race en init)
@@ -2047,14 +1830,9 @@ function fmtK(n){ return n >= 1000000 ? `$${(n/1000000).toFixed(1)}M` : `$${Math
 //   ST ≈ units30d / max(1, units30d + stock_pos)  — capeado a 100%
 //   broken_inv si stock_actual + units30d <= 0 (oversold roto)
 
-const FA_SIZE_ORDER = ['XS','S','M','L','XL','XXL','XXXL'];
 const FA_SIZE_GENERIC = /^(default title|talla [úu]nica|[úu]nica|única|única talla)$/i;
 
 function sizeIsGeneric(s){ return FA_SIZE_GENERIC.test((s || '').trim()); }
-function sizeOrderIndex(s){
-  const idx = FA_SIZE_ORDER.indexOf((s || '').toUpperCase().trim());
-  return idx === -1 ? 99 : idx;
-}
 
 function faAnalyze(p){
   const stockReal = p.total || 0;       // puede ser negativo
@@ -2287,11 +2065,11 @@ function _renderProductStatusInner(){
   const el = document.getElementById('prodStatus');
   const meta = document.getElementById('prodStatusMeta');
   if (!el) return;
-  if (!catalog.length){ el.innerHTML = '<div class="fa-empty">Sin catálogo aún. Corre el refresh de Shopify.</div>'; return; }
+  if (!app.catalog.length){ el.innerHTML = '<div class="fa-empty">Sin catálogo aún. Corre el refresh de Shopify.</div>'; return; }
 
   // Solo JEANS activos
   const isJean = t => /^JEAN[\s·\-]/i.test((t || '').trim());
-  const products = catalog.filter(p => isJean(p.title) && ((p.total ?? 0) !== 0 || (p.units30d_native ?? p.units30d ?? p.units7d ?? p.orders7d ?? 0) > 0));
+  const products = app.catalog.filter(p => isJean(p.title) && ((p.total ?? 0) !== 0 || (p.units30d_native ?? p.units30d ?? p.units7d ?? p.orders7d ?? 0) > 0));
   const analyzed = products.map(p => ({ p, a: faAnalyze(p) }));
   const anyApprox = analyzed.some(x => x.a.approx);
   const hasNative = analyzed.some(x => x.p.units30d_native !== null && x.p.units30d_native !== undefined);
@@ -2538,7 +2316,7 @@ document.addEventListener('click', e => {
   if (!btn) return;
   const action = btn.getAttribute('data-fa-action');
   const gid = btn.getAttribute('data-fa-product-gid');
-  const product = catalog.find(p => p.gid === gid);
+  const product = app.catalog.find(p => p.gid === gid);
   if (!product) return;
   // Cantidad sugerida = u30 × 2 (cubrir ~2 meses, considerando lead time 4w)
   // Redondeada al múltiplo de 10 más cercano, mínimo 20u
@@ -2858,7 +2636,7 @@ document.getElementById('smSheet')?.querySelector('[data-sm-close]')?.addEventLi
 document.getElementById('smPrev')?.addEventListener('click', () => { const [y, m] = smMonth.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); smMonth = d.toISOString().slice(0, 7); renderSemaforo().catch(e => console.warn('semáforo', e)); });
 document.getElementById('smNext')?.addEventListener('click', () => { const [y, m] = smMonth.split('-').map(Number); const d = new Date(Date.UTC(y, m, 1)); smMonth = d.toISOString().slice(0, 7); renderSemaforo().catch(e => console.warn('semáforo', e)); });
 // La venta se actualiza cada hora: refrescar cada 10 min mientras la app está abierta
-setInterval(() => { if (document.visibilityState === 'visible' && typeof user !== 'undefined' && user && smMonth === smToday().slice(0, 7)) renderSemaforo(true).catch(() => {}); }, 600_000);
+setInterval(() => { if (document.visibilityState === 'visible' && typeof app.user !== 'undefined' && app.user && smMonth === smToday().slice(0, 7)) renderSemaforo(true).catch(() => {}); }, 600_000);
 
 // ═══ Inicio · hero del día ═══
 // Una frase con lo que importa hoy: tus piezas, la meta de la tienda y lo que llega esta semana.
@@ -2885,7 +2663,7 @@ function openSyncSheet(){
 document.addEventListener('click', e => { if (e.target.id === 'syncPill') openSyncSheet(); if (e.target.closest('[data-sync-close]')) document.getElementById('syncSheet')?.classList.remove('on'); });
 async function renderHomeHero(){
   loadSyncHealth().catch(() => {});
-  const el = document.getElementById('homeHero'); if (!el || !user) return;
+  const el = document.getElementById('homeHero'); if (!el || !app.user) return;
   const now = new Date(Date.now() - 5 * 3600_000), today = now.toISOString().slice(0, 10);
   const in7 = new Date(now.getTime() + 7 * 86400_000).toISOString().slice(0, 10);
   const DOWF = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'], MESF = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -3246,7 +3024,7 @@ function openSupplyMove(kind, preset){
     const item = supplyItems.find(i => i.id === itemId);
     if (kind === 'entrega' && qty > supplyStock(item)){ err.textContent = `En LUXUR solo hay ${supplyStock(item).toLocaleString('es-CO')}.`; return; }
     const btn = document.getElementById('inMvSave'); btn.disabled = true; btn.textContent = 'Guardando…';
-    const { error } = await supabase.from('supply_moves').insert({ item_id: itemId, kind, qty, supplier_id: supId, note: document.getElementById('inMvNote').value.trim() || null, created_by: canonicalEmail(user.email) });
+    const { error } = await supabase.from('supply_moves').insert({ item_id: itemId, kind, qty, supplier_id: supId, note: document.getElementById('inMvNote').value.trim() || null, created_by: canonicalEmail(app.user.email) });
     btn.disabled = false; btn.textContent = 'Guardar';
     if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
     closeInSheet(); await loadSupplies();
@@ -3825,13 +3603,6 @@ function wkRangeLabel(mon){
   return `${a.getDate()} ${MES[a.getMonth()]} – ${b.getDate()} ${MES[b.getMonth()]}`;
 }
 // Foto de una referencia: manual (photo_url, incluye la de Atelier) → Shopify
-function findCatalogPhoto(name, gid){
-  if (gid){ const m = (catalog || []).find(p => p.gid === gid); if (m && m.image) return m.image; }
-  if (!name) return null;
-  const t = String(name).toLowerCase();
-  const m = (catalog || []).find(p => (p.title || '').toLowerCase() === t);
-  return (m && m.image) || null;
-}
 function prodPhoto(e){
   return e.photo_url || findCatalogPhoto(e.product_name, e.product_gid) || null;
 }
@@ -4142,15 +3913,15 @@ function renderPipeline(){
   // PVP promedio de jeans (para estimar PVP de producción sin producto en Shopify aún)
   let avgJeanPrice = 0;
   {
-    const prices = (catalog || []).filter(p => (p.title||'').toUpperCase().startsWith('JEAN')).map(productPrice).filter(v => v > 0);
+    const prices = (app.catalog || []).filter(p => (p.title||'').toUpperCase().startsWith('JEAN')).map(productPrice).filter(v => v > 0);
     if (prices.length) avgJeanPrice = prices.reduce((a,b) => a+b, 0) / prices.length;
   }
   // Busca el producto Shopify que corresponde a una entry de producción
   const matchCatalog = (e) => {
-    if (e.product_gid) { const m = (catalog||[]).find(p => p.gid === e.product_gid); if (m) return m; }
+    if (e.product_gid) { const m = (app.catalog||[]).find(p => p.gid === e.product_gid); if (m) return m; }
     const name = (e.product_name || e.name || '').toLowerCase();
     if (!name) return null;
-    return (catalog||[]).find(p => (p.title||'').toLowerCase() === name) || null;
+    return (app.catalog||[]).find(p => (p.title||'').toLowerCase() === name) || null;
   };
 
   // ─── 1) Stock actual · costo Shopify + PVP total ────────────────────
@@ -4158,12 +3929,12 @@ function renderPipeline(){
   // del catálogo para no subestimar (y se reporta cuántas unidades son aprox.)
   let stockUnits = 0, stockCost = 0, stockPVP = 0, unitsSinCosto = 0;
   const allCosts = [];
-  (catalog || []).forEach(p => {
+  (app.catalog || []).forEach(p => {
     if (!(p.title || '').toUpperCase().startsWith('JEAN') || !Array.isArray(p.sizes)) return;
     p.sizes.forEach(sz => { if (Number(sz.cost) > 0) allCosts.push(Number(sz.cost)); });
   });
   const avgJeanCost = allCosts.length ? allCosts.reduce((a,b) => a+b, 0) / allCosts.length : 0;
-  (catalog || []).forEach(p => {
+  (app.catalog || []).forEach(p => {
     const t = (p.title || '').toUpperCase();
     if (!t.startsWith('JEAN')) return;
     if (!Array.isArray(p.sizes)) return;
@@ -4353,7 +4124,7 @@ function renderPipeline(){
   // (sin dialogs — equivocarse se arregla con "↩ Me equivoqué")
   const stampHist = (arr, stage) => {
     const h = Array.isArray(arr) ? arr.slice() : [];
-    h.push({ stage: stage || 'none', at: new Date().toISOString(), by: (user && user.email) || 'team' });
+    h.push({ stage: stage || 'none', at: new Date().toISOString(), by: (app.user && app.user.email) || 'team' });
     return h;
   };
   wireEl.querySelectorAll('[data-adv-entry],[data-undo-entry]').forEach(b => b.addEventListener('click', async (ev) => {
@@ -4566,7 +4337,7 @@ function renderStageBoard(fBatches, fPipeline){
     const stages = getFlowStages(entry);
     const idx = entry.stage ? stages.findIndex(x => x.key === entry.stage) : -1;
     const next = stages[idx + 1]; if (!next) return;
-    const hist = (Array.isArray(entry.stage_history) ? entry.stage_history.slice() : []); hist.push({ stage: next.key, at: new Date().toISOString(), by: (user && user.email) || 'team' });
+    const hist = (Array.isArray(entry.stage_history) ? entry.stage_history.slice() : []); hist.push({ stage: next.key, at: new Date().toISOString(), by: (app.user && app.user.email) || 'team' });
     b.disabled = true; b.textContent = 'Guardando…';
     const { error } = await supabase.from('product_pipeline').update({ stage: next.key, stage_history: hist }).eq('id', id);
     if (error){ alert('Error al guardar: ' + error.message); b.disabled = false; return; }
@@ -4664,7 +4435,7 @@ document.getElementById('entrySave').addEventListener('click', async () => {
   if (dateEnd && date && dateEnd < date){ document.getElementById('entryError').textContent = '"Hasta" no puede ser antes de "desde"'; return; }
   if (dateEnd === date) dateEnd = null;
   const photoDate = type === 'launch' ? (document.getElementById('entryPhotoDate').value || null) : null;
-  const match = catalog.find(p => p.title.toLowerCase() === name.toLowerCase());
+  const match = app.catalog.find(p => p.title.toLowerCase() === name.toLowerCase());
   // Cantidad + curva + has_proceso (nuevos)
   const quantity = parseInt(document.getElementById('entryQuantity').value, 10) || null;
   const hasProceso = document.getElementById('entryHasProceso').checked;
@@ -5830,7 +5601,7 @@ async function loadCalendars(){
   if (error){
     console.error('Load calendars err', error);
     if (/policy|permission/i.test(error.message || '')){
-      alert(`Tu email (${user.email}) no está en la allowlist.\n\nPide al admin que te agregue en Supabase.`);
+      alert(`Tu email (${app.user.email}) no está en la allowlist.\n\nPide al admin que te agregue en Supabase.`);
       await supabase.auth.signOut();
       return;
     }
@@ -6109,7 +5880,7 @@ supabase.channel('suppliers-list')
   .subscribe();
 supabase.channel('catalog-hub')
   .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'shopify_catalog', filter: 'id=eq.1' }, p => {
-    if (p.new && Array.isArray(p.new.products)){ catalog = p.new.products; renderProductStatus(); try { renderPipeline(); } catch(_) {} }
+    if (p.new && Array.isArray(p.new.products)){ app.catalog = p.new.products; renderProductStatus(); try { renderPipeline(); } catch(_) {} }
   })
   .subscribe();
 

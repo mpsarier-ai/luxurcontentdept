@@ -29,7 +29,13 @@
     suppliers: [{ id: '4a533631-b92b-4ed2-ad34-5c6bcbe3676c', name: 'Createxa', token: 't' }],
     supply_items: [{ id: 'si1', kind: 'tache', name: 'Taches', per_jean: 2, only_supplier_id: '4a533631-b92b-4ed2-ad34-5c6bcbe3676c', reorder_point: 100, active: true }],
     supply_moves: [], supply_stock: [], supply_balance: [],
-    bodega_moves: [], bodega_stock: [], bodega_casa_tienda: [], medellin_stock: [],
+    bodega_moves: [{ id: 1, kind: 'recepcion', product_gid: PRODUCT.gid, product_title: PRODUCT.title, size: 'M', qty: 6, from_loc: 'proveedor', to_loc: 'casa', batch_name: 'Lote prueba', note: null, shopify_synced: true, shopify_error: null, created_by: ME.email, created_at: new Date().toISOString() }],
+    bodega_stock: [{ product_gid: PRODUCT.gid, product_title: PRODUCT.title, size: 'M', en_casa: 6, ultimo_movimiento: new Date().toISOString() }],
+    bodega_casa_tienda: [
+      { product_gid: PRODUCT.gid, title: PRODUCT.title, image: null, size: 'S', medellin: 4, casa: 0, tienda: 4, foto_shopify: null },
+      { product_gid: PRODUCT.gid, title: PRODUCT.title, image: null, size: 'M', medellin: 8, casa: 6, tienda: 2, foto_shopify: null },
+    ],
+    medellin_stock: [{ product_gid: PRODUCT.gid, size: 'M', available: 8, title: PRODUCT.title, image: null, updated_at: new Date().toISOString() }],
     shipments: [
       { order_name: '#9001', order_created_at: iso(new Date(today - 5 * 864e5)) + 'T10:00:00Z', customer_name: 'Clienta Prueba', city: 'Bogotá', shipping_method: 'Envío nacional', is_local: false, financial_status: 'PAID', fulfillment_status: 'FULFILLED', fulfilled_at: iso(new Date(today - 4 * 864e5)) + 'T12:00:00Z', tracking_number: 'TRK1', carrier: 'Coordinadora', step: -1, status_label: 'Novedad', last_event_at: iso(new Date(today - 2 * 864e5)) + 'T12:00:00Z', eta: null, delivered_at: null, incidence: true, incidence_type: 'Dirección errada', events: [], source: 'envioclick_live', items: [{ title: PRODUCT.title, size: 'M', qty: 1, image: null }], resolved_note: null, resolved_at: null, updated_at: new Date().toISOString() },
       { order_name: '#9002', order_created_at: iso(new Date(today - 1 * 864e5)) + 'T10:00:00Z', customer_name: null, city: 'Medellín', shipping_method: 'Mensajero local', is_local: true, financial_status: 'PAID', fulfillment_status: 'UNFULFILLED', fulfilled_at: null, tracking_number: null, carrier: null, step: 0, status_label: 'Sin despachar', last_event_at: null, eta: null, delivered_at: null, incidence: false, incidence_type: null, events: [], source: 'shopify', items: [{ title: PRODUCT.title, size: 'S', qty: 2, image: null }], resolved_note: null, resolved_at: null, updated_at: new Date().toISOString() },

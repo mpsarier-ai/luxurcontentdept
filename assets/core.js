@@ -12,6 +12,27 @@ export const MONTH_ABBR = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep'
 export const MONTH_SLUG = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 export const DOW_ABBR = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
+// Estado compartido entre secciones. Se asigna por propiedad (app.user = …) para que todos
+// los módulos vean el mismo valor; nunca se reexporta como variable suelta.
+export const app = {
+  user: null,     // sesión de Supabase Auth (auth.user)
+  catalog: [],    // shopify_catalog.products: stock por talla, ventas, foto
+};
+export const FA_SIZE_ORDER = ['XS','S','M','L','XL','XXL','XXXL'];
+export function sizeOrderIndex(s){
+  const idx = FA_SIZE_ORDER.indexOf((s || '').toUpperCase().trim());
+  return idx === -1 ? 99 : idx;
+}
+// Foto del catálogo por gid o por título exacto
+export function findCatalogPhoto(name, gid){
+  const cat = app.catalog || [];
+  if (gid){ const m = cat.find(p => p.gid === gid); if (m && m.image) return m.image; }
+  if (!name) return null;
+  const t = String(name).toLowerCase();
+  const m = cat.find(p => (p.title || '').toLowerCase() === t);
+  return (m && m.image) || null;
+}
+
 export function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // "2026-12-09" → "9 Dic"
 export function rtFmtD(iso){
