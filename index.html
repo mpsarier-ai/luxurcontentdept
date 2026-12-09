@@ -737,6 +737,7 @@
 <script type="module">
 import { app, supabase, SUPABASE_URL, FA_SIZE_ORDER, sizeOrderIndex, findCatalogPhoto, MONTH_ABBR, MONTH_SLUG, DOW_ABBR, escapeHtml, rtFmtD, shortNameFa, fmtMoneyShort, fmtCOP, team, loadTeam, canonicalEmail, hasPerm } from "./assets/core.js";
 import { loadBodega } from "./assets/bodega.js";
+import { loadSupplies, renderSupplies, garraItems } from "./assets/insumos.js";
 import { loadShipments, shipmentIssue, getShipments, onShipmentsChanged } from "./assets/envios.js";
 
 // === Capacitor: procesar Universal Link cuando iOS abre la app con un magic link ===
@@ -1611,7 +1612,7 @@ function renderBriefPayments(){
     const name = (e.product_name || e.name || '').toLowerCase();
     const m = (app.catalog||[]).find(p => (e.product_gid && p.gid === e.product_gid) || (name && (p.title||'').toLowerCase() === name));
     if (m){ const c = productCostOf(m); if (c > 0) return c; }
-    const sup = suppliers.find(x => x.id === e.supplier_id);
+    const sup = app.suppliers.find(x => x.id === e.supplier_id);
     if (sup && sup.default_unit_cost && Number(sup.default_unit_cost) !== DEFAULT_COST_COP) return Number(sup.default_unit_cost);
     return avgCost;
   };
@@ -1620,7 +1621,7 @@ function renderBriefPayments(){
   // ¿Ya está pago? Proveedores de flujo simple (AXSPEN) pagan al montar la
   // orden: si la etapa ya pasó por 'pagado', no es un pago pendiente.
   const yaEstaPago = (sid, stage) => {
-    const sup = suppliers.find(x => x.id === sid);
+    const sup = app.suppliers.find(x => x.id === sid);
     if (!sup || sup.flow_type !== 'simple') return false;
     return ['pagado','entregado','terminacion','entrega'].includes(stage || '');
   };
@@ -1685,7 +1686,7 @@ function renderBriefPayments(){
   let html = '';
   weekKeys.forEach(ws => {
     const sups = Object.entries(byWeek[ws])
-      .map(([sid, v]) => ({ sid, ...v, name: (suppliers.find(s => s.id === sid) || {}).name || 'Proveedor' }))
+      .map(([sid, v]) => ({ sid, ...v, name: (app.suppliers.find(s => s.id === sid) || {}).name || 'Proveedor' }))
       .sort((a,b) => b.amount - a.amount);
     const weekTotal = sups.reduce((s,x) => s + x.amount, 0);
     html += `<div class="brief-week-head"><span>${escapeHtml(weekLabel(ws))}</span><span class="brief-amt">${fmtCOP(weekTotal)}</span></div>`;
@@ -1703,7 +1704,7 @@ function renderBriefPayments(){
   el.innerHTML = html;
   el.querySelectorAll('[data-pay-sup]').forEach(b => b.addEventListener('click', () => {
     currentSupplierId = b.getAttribute('data-pay-sup');
-    currentSupplier = suppliers.find(x => x.id === currentSupplierId) || null;
+    currentSupplier = app.suppliers.find(x => x.id === currentSupplierId) || null;
     renderSupplierChips();
     updateSupplierLinkBox();
     renderPipeline();
@@ -2909,161 +2910,8 @@ async function loadPipeline(){
   loadSupplies().catch(e => console.warn('insumos', e));
 }
 
-// ═══ Insumos · garras, botones, taches, etiquetas, marquillas ═══
-let supplyItems = [], supplyMoves = [], supplyStockRows = [], supplyBalanceRows = [], pipelineAbierto = [];
-const SUPPLY_KIND = { garra: 'Garra', boton: 'Botones', tache: 'Taches', etiqueta: 'Etiqueta', marquilla: 'Marquilla' };
-const SUPPLY_GLYPH = { garra: 'G', boton: 'B', tache: 'T', etiqueta: 'E', marquilla: 'M' };
-const CONSUMED_STAGES = ['proceso', 'lavanderia', 'terminacion', 'entrega'];
-// Los números salen de las vistas de Postgres (supply_stock, supply_balance, pipeline_abierto): una sola verdad.
-async function loadSupplies(){
-  const [it, mv, st, bal, pa] = await Promise.all([
-    supabase.from('supply_items').select('*').order('kind').order('name'),
-    supabase.from('supply_moves').select('*').order('created_at', { ascending: false }).limit(3000),
-    supabase.from('supply_stock').select('*'),
-    supabase.from('supply_balance').select('*'),
-    supabase.from('pipeline_abierto').select('id,supplier_id,quantity,garra_id,insumos_consumidos,vencida')
-  ]);
-  if (it.error){ console.warn('supply_items', it.error.message); return; }
-  supplyItems = it.data || []; supplyMoves = mv.data || []; supplyStockRows = st.data || []; supplyBalanceRows = bal.data || []; pipelineAbierto = pa.data || [];
-  renderSupplies();
-}
-// ¿el insumo aplica a esta referencia?
-function supplyApplies(item, e){
-  if (item.kind === 'garra') return e.garra_id === item.id;
-  if (item.kind === 'tache') return !item.only_supplier_id || item.only_supplier_id === e.supplier_id;
-  return true;
-}
-// referencias abiertas que todavía no han consumido insumos (antes de proceso, y no vencidas)
-function pendingEntries(){
-  const consumed = new Set(supplyMoves.filter(m => m.kind === 'consumo').map(m => m.pipeline_id));
-  return pipelineAbierto.filter(e => (e.quantity || 0) > 0 && !e.insumos_consumidos && !e.vencida && !consumed.has(e.id));
-}
-function supplyStock(item){ const r = supplyStockRows.find(x => x.item_id === item.id); return r ? r.en_luxur : 0; }
-function supplyBySupplier(item){
-  return supplyBalanceRows.filter(r => r.item_id === item.id).map(r => ({ s: suppliers.find(s => s.id === r.supplier_id) || { id: r.supplier_id, name: r.supplier_name }, entregado: r.entregado, devuelto: r.devuelto, consumido: r.consumido, tiene: r.tiene, necesita: r.necesita, falta: r.falta, refs: r.refs, aplica: true }))
-    .sort((a, b) => b.necesita - a.necesita || a.s.name.localeCompare(b.s.name));
-}
-function supplyOrder(item){
-  const falta = supplyBySupplier(item).reduce((n, x) => n + x.falta, 0);
-  const stock = supplyStock(item);
-  return { falta, stock, pedir: Math.max(0, falta + (item.reorder_point || 0) - stock) };
-}
-function supplyCard(item){
-  const o = supplyOrder(item); const sup = supplyBySupplier(item).filter(x => x.falta > 0);
-  const line = sup.length ? 'Falta entregar: ' + sup.map(x => `${escapeHtml(x.s.name)} ${x.falta.toLocaleString('es-CO')}`).join(', ') : 'Los talleres tienen lo que necesitan';
-  return `<button class="inc ${o.pedir > 0 ? 'pedir' : 'ok'}" data-in-item="${item.id}">
-    <div class="k">${SUPPLY_KIND[item.kind] || item.kind}</div>
-    <div class="hd">${item.photo_url ? `<img src="${escapeHtml(item.photo_url)}" alt="" loading="lazy">` : `<span class="gl">${SUPPLY_GLYPH[item.kind] || '?'}</span>`}<div style="min-width:0"><div class="n">${o.stock.toLocaleString('es-CO')}<small>en LUXUR</small></div><div class="t">${escapeHtml(item.name)}</div></div></div>
-    <div class="s">${line}</div>
-    <div class="al">${o.pedir > 0 ? `Pedir ${o.pedir.toLocaleString('es-CO')}${item.vendor ? ' a ' + escapeHtml(item.vendor) : ''}` : 'Alcanza'}</div>
-  </button>`;
-}
-function renderSupplies(){
-  const hero = document.getElementById('inHero'); if (!hero) return;
-  const items = supplyItems.filter(i => i.active);
-  const orders = items.map(i => ({ i, ...supplyOrder(i) })).filter(x => x.pedir > 0).sort((a, b) => b.pedir - a.pedir);
-  const faltan = items.map(i => ({ i, f: supplyBySupplier(i).reduce((n, x) => n + x.falta, 0) })).filter(x => x.f > 0);
-  const pend = pendingEntries(); const units = pend.reduce((n, e) => n + e.quantity, 0);
-  const sinGarra = pend.filter(e => !e.garra_id);
-  let s = units ? `Hay <b>${units.toLocaleString('es-CO')}</b> jeans por confeccionar en <b>${pend.length}</b> referencias.` : 'No hay referencias esperando insumos.';
-  if (faltan.length) s += ` A los talleres les falta <em>${faltan.map(x => x.i.name).slice(0, 3).join(', ')}${faltan.length > 3 ? ' y más' : ''}</em>.`;
-  else if (units) s += ' Los talleres tienen todo lo que necesitan.';
-  if (orders.length) s += ` Toca pedir <b>${orders.length === 1 ? 'un insumo' : orders.length + ' insumos'}</b>.`;
-  hero.innerHTML = `<div class="k">Insumos para los talleres</div><p class="say">${s}</p>`;
-  const or = document.getElementById('inOrderRail');
-  document.getElementById('inOrderMeta').textContent = orders.length ? `${orders.length}` : 'nada';
-  or.innerHTML = orders.length ? orders.map(x => `<button class="inc pedir" data-in-item="${x.i.id}"><div class="k">${SUPPLY_KIND[x.i.kind]}</div><div class="hd"><div><div class="n">${x.pedir.toLocaleString('es-CO')}<small>por pedir</small></div><div class="t">${escapeHtml(x.i.name)}</div></div></div><div class="s">${x.i.vendor ? 'A ' + escapeHtml(x.i.vendor) + ', ' : ''}tarda ${x.i.lead_days || 15} días${x.i.min_order ? ', mínimo ' + x.i.min_order.toLocaleString('es-CO') : ''}. Faltan ${x.falta.toLocaleString('es-CO')} en talleres y hay ${x.stock.toLocaleString('es-CO')} en LUXUR</div></button>`).join('') : '<div class="fa-empty" style="flex:1 0 100%">No hay que pedir nada por ahora</div>';
-  document.getElementById('inItems').innerHTML = items.map(supplyCard).join('') + '<button class="inc add" id="inNewInline">+ Nuevo insumo</button>';
-  const sr = document.getElementById('inSuppliers');
-  sr.innerHTML = suppliers.map(sp => {
-    const refs = pend.filter(e => e.supplier_id === sp.id); const u = refs.reduce((n, e) => n + e.quantity, 0);
-    const falt = items.map(i => ({ i, x: supplyBySupplier(i).find(y => y.s.id === sp.id) })).filter(z => z.x && z.x.falta > 0);
-    return `<div class="inc ${falt.length ? '' : 'ok'}" style="cursor:default"><div class="k">Taller</div><div class="hd"><div><div class="n">${u.toLocaleString('es-CO')}<small>jeans por confeccionar</small></div><div class="t">${escapeHtml(sp.name)}</div></div></div><div class="s">${refs.length} ${refs.length === 1 ? 'referencia' : 'referencias'} abiertas</div><div class="al">${falt.length ? 'Le falta ' + falt.map(z => `${escapeHtml(z.i.name)} ${z.x.falta.toLocaleString('es-CO')}`).join(', ') : 'Tiene todo'}</div></div>`;
-  }).join('');
-  document.getElementById('inGarraHint').textContent = sinGarra.length ? `${sinGarra.length} ${sinGarra.length === 1 ? 'referencia abierta no tiene' : 'referencias abiertas no tienen'} garra asignada: ábrelas en Lotes y elige la garra para que cuente aquí` : '';
-  document.querySelectorAll('[data-in-item]').forEach(b => b.addEventListener('click', () => openSupplySheet(b.getAttribute('data-in-item'))));
-  const nw = document.getElementById('inNewInline'); if (nw) nw.addEventListener('click', () => openSupplyForm(null));
-}
-function inSheet(html){ const sh = document.getElementById('inSheet'); document.getElementById('inSheetBody').innerHTML = '<div class="gr"></div>' + html; sh.classList.add('on'); return sh; }
-function closeInSheet(){ document.getElementById('inSheet').classList.remove('on'); }
-function openSupplySheet(id){
-  const item = supplyItems.find(x => x.id === id); if (!item) return;
-  const o = supplyOrder(item); const rows = supplyBySupplier(item);
-  const hist = supplyMoves.filter(m => m.item_id === id).slice(0, 30);
-  const sh = inSheet(`<div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${item.photo_url ? `<img src="${escapeHtml(item.photo_url)}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover;flex:none">` : `<span class="gl" style="width:64px;height:64px;border-radius:16px;background:var(--cream-dark);display:flex;align-items:center;justify-content:center;font-family:Poppins;font-weight:300;font-size:26px;color:var(--rosa-deep);flex:none">${SUPPLY_GLYPH[item.kind]}</span>`}
-      <div><div class="sh-lbl" style="margin:0 0 2px">${SUPPLY_KIND[item.kind]}, ${item.per_jean} por jean</div><h3>${escapeHtml(item.name)}</h3><div class="sub" style="margin:0">${o.stock.toLocaleString('es-CO')} en LUXUR${o.pedir > 0 ? `, <b style="color:var(--red-out)">pedir ${o.pedir.toLocaleString('es-CO')}</b>` : ', alcanza'}${item.vendor ? '. Lo hace ' + escapeHtml(item.vendor) : ''}</div></div></div>
-    <div class="sh-acts" style="margin:0 0 14px"><button class="sh-btn rosa" data-in-act="entrega">Entregar a taller</button><button class="sh-btn" data-in-act="compra">Llegó compra</button><button class="sh-btn" data-in-act="ajuste">Ajustar</button><button class="sh-btn" data-in-act="edit">Editar</button></div>
-    <div class="sh-lbl">Por taller</div>
-    ${rows.map(x => `<div class="in-sup"><div class="h"><b>${escapeHtml(x.s.name)}</b><span>${x.refs} ${x.refs === 1 ? 'referencia' : 'referencias'} por confeccionar</span></div>
-      <div class="g"><div><b>${x.entregado.toLocaleString('es-CO')}</b><small>entregado</small></div><div><b>${x.consumido.toLocaleString('es-CO')}</b><small>usado</small></div><div><b>${x.tiene.toLocaleString('es-CO')}</b><small>tiene</small></div><div class="${x.falta > 0 ? 'bad' : ''}"><b>${x.falta > 0 ? x.falta.toLocaleString('es-CO') : 'ok'}</b><small>${x.falta > 0 ? 'le falta' : 'necesita ' + x.necesita.toLocaleString('es-CO')}</small></div></div></div>`).join('')}
-    <div class="sh-lbl">Historial</div>
-    ${hist.length ? hist.map(m => { const sp = suppliers.find(s => s.id === m.supplier_id); const inn = m.kind === 'compra' || m.kind === 'devolucion' || (m.kind === 'ajuste' && m.qty > 0);
-      return `<div class="mvl ${inn ? 'in' : 'out'}"><b>${inn ? '+' : '−'}${Math.abs(m.qty).toLocaleString('es-CO')}</b><div style="flex:1;min-width:0">${m.kind === 'compra' ? 'Compra' : m.kind === 'entrega' ? 'Entregado a ' + escapeHtml(sp?.name || 'taller') : m.kind === 'devolucion' ? 'Devuelto por ' + escapeHtml(sp?.name || 'taller') : m.kind === 'consumo' ? 'Usado en ' + escapeHtml(sp?.name || 'taller') : 'Ajuste'}<small>${rtFmtD(m.created_at.slice(0,10))}${m.created_by ? ', ' + escapeHtml(m.created_by.split('@')[0]) : ''}${m.note ? ', ' + escapeHtml(m.note) : ''}</small></div></div>`; }).join('') : '<div class="fa-empty">Sin movimientos todavía</div>'}
-    <div class="sh-acts"><button class="sh-btn" data-in-close style="flex:1">Cerrar</button></div>`);
-  sh.querySelectorAll('[data-in-act]').forEach(b => b.addEventListener('click', () => { const a = b.getAttribute('data-in-act'); a === 'edit' ? openSupplyForm(item) : openSupplyMove(a, item); }));
-}
-function openSupplyMove(kind, preset){
-  const items = supplyItems.filter(i => i.active);
-  const title = kind === 'entrega' ? 'Entregar a un taller' : kind === 'compra' ? 'Llegó compra' : kind === 'devolucion' ? 'Taller devuelve' : 'Ajustar inventario';
-  const sh = inSheet(`<h3>${title}</h3><div class="sub">${kind === 'entrega' ? 'Sale de LUXUR hacia el proveedor' : kind === 'compra' ? 'Entra insumo a LUXUR' : kind === 'devolucion' ? 'Vuelve del taller a LUXUR' : 'Corrige lo que hay en LUXUR, en más o en menos'}</div>
-    <div class="sh-lbl">Insumo</div><div class="chips" id="inMvItem">${items.map(i => `<button type="button" class="${preset && preset.id === i.id ? 'on' : ''}" data-id="${i.id}">${escapeHtml(i.name)}</button>`).join('')}</div>
-    ${kind === 'entrega' || kind === 'devolucion' ? `<div class="sh-lbl">Taller</div><div class="chips" id="inMvSup">${suppliers.map(s => `<button type="button" data-id="${s.id}">${escapeHtml(s.name)}</button>`).join('')}</div>` : ''}
-    <div class="sh-lbl">Cantidad</div><input class="sh-inp" id="inMvQty" type="number" inputmode="numeric" placeholder="${kind === 'ajuste' ? 'Usa menos para restar, ej: -50' : 'ej: 500'}">
-    <input class="sh-inp" id="inMvNote" placeholder="Nota (opcional)">
-    <div class="sh-err" id="inMvErr"></div>
-    <div class="sh-acts"><button class="sh-btn primary" id="inMvSave">Guardar</button><button class="sh-btn" data-in-close>Cancelar</button></div>`);
-  sh.querySelectorAll('#inMvItem button, #inMvSup button').forEach(b => b.addEventListener('click', () => { b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
-  document.getElementById('inMvSave').addEventListener('click', async () => {
-    const err = document.getElementById('inMvErr'); err.textContent = '';
-    const itemId = sh.querySelector('#inMvItem button.on')?.getAttribute('data-id');
-    const supId = sh.querySelector('#inMvSup button.on')?.getAttribute('data-id') || null;
-    const qty = parseInt(document.getElementById('inMvQty').value, 10);
-    if (!itemId){ err.textContent = 'Elige el insumo.'; return; }
-    if ((kind === 'entrega' || kind === 'devolucion') && !supId){ err.textContent = 'Elige el taller.'; return; }
-    if (!qty || (kind !== 'ajuste' && qty <= 0)){ err.textContent = 'Pon una cantidad.'; return; }
-    const item = supplyItems.find(i => i.id === itemId);
-    if (kind === 'entrega' && qty > supplyStock(item)){ err.textContent = `En LUXUR solo hay ${supplyStock(item).toLocaleString('es-CO')}.`; return; }
-    const btn = document.getElementById('inMvSave'); btn.disabled = true; btn.textContent = 'Guardando…';
-    const { error } = await supabase.from('supply_moves').insert({ item_id: itemId, kind, qty, supplier_id: supId, note: document.getElementById('inMvNote').value.trim() || null, created_by: canonicalEmail(app.user.email) });
-    btn.disabled = false; btn.textContent = 'Guardar';
-    if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
-    closeInSheet(); await loadSupplies();
-  });
-}
-function openSupplyForm(item){
-  const createxa = suppliers.find(s => /createxa/i.test(s.name));
-  const sh = inSheet(`<h3>${item ? 'Editar insumo' : 'Nuevo insumo'}</h3><div class="sub">${item ? '' : 'Por ejemplo, un diseño de garra nuevo'}</div>
-    <div class="sh-lbl">Tipo</div><div class="chips" id="inFKind">${Object.entries(SUPPLY_KIND).map(([k, v]) => `<button type="button" class="${(item ? item.kind : 'garra') === k ? 'on' : ''}" data-id="${k}">${v}</button>`).join('')}</div>
-    <div class="sh-lbl">Nombre o diseño</div><input class="sh-inp" id="inFName" placeholder="ej: Garra cuero negra" value="${escapeHtml(item?.name || '')}">
-    <div class="sh-lbl">Cuántos lleva cada jean</div><input class="sh-inp" id="inFPer" type="number" inputmode="numeric" value="${item?.per_jean ?? 1}">
-    <div class="sh-lbl">Solo para un taller</div><div class="chips" id="inFOnly"><button type="button" class="${!item?.only_supplier_id ? 'on' : ''}" data-id="">Todos</button>${suppliers.map(s => `<button type="button" class="${item?.only_supplier_id === s.id ? 'on' : ''}" data-id="${s.id}">${escapeHtml(s.name)}</button>`).join('')}</div>
-    <div class="sh-lbl">Quién lo fabrica y cuánto tarda</div><input class="sh-inp" id="inFVendor" placeholder="Proveedor del insumo" value="${escapeHtml(item?.vendor || '')}"><input class="sh-inp" id="inFLead" type="number" inputmode="numeric" placeholder="Días de entrega" value="${item?.lead_days ?? 15}">
-    <div class="sh-lbl">Pedido mínimo y colchón para avisar</div><input class="sh-inp" id="inFMin" type="number" inputmode="numeric" placeholder="Pedido mínimo" value="${item?.min_order ?? 0}"><input class="sh-inp" id="inFRe" type="number" inputmode="numeric" placeholder="Avisar cuando queden menos de" value="${item?.reorder_point ?? 0}">
-    <div class="sh-lbl">Foto (URL, opcional)</div><input class="sh-inp" id="inFPhoto" placeholder="https://…" value="${escapeHtml(item?.photo_url || '')}">
-    <div class="sh-err" id="inFErr"></div>
-    <div class="sh-acts"><button class="sh-btn primary" id="inFSave">Guardar</button>${item ? '<button class="sh-btn" id="inFOff" style="color:var(--red-out)">Dar de baja</button>' : ''}<button class="sh-btn" data-in-close>Cancelar</button></div>`);
-  sh.querySelectorAll('#inFKind button, #inFOnly button').forEach(b => b.addEventListener('click', () => { b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
-  if (!item && createxa){ /* taches: por defecto solo Createxa */ sh.querySelector('#inFKind').addEventListener('click', () => { const k = sh.querySelector('#inFKind button.on')?.getAttribute('data-id'); if (k === 'tache'){ sh.querySelectorAll('#inFOnly button').forEach(x => x.classList.toggle('on', x.getAttribute('data-id') === createxa.id)); } }); }
-  document.getElementById('inFSave').addEventListener('click', async () => {
-    const err = document.getElementById('inFErr'); err.textContent = '';
-    const row = { kind: sh.querySelector('#inFKind button.on')?.getAttribute('data-id') || 'garra', name: document.getElementById('inFName').value.trim(), per_jean: parseInt(document.getElementById('inFPer').value, 10) || 1,
-      only_supplier_id: sh.querySelector('#inFOnly button.on')?.getAttribute('data-id') || null, vendor: document.getElementById('inFVendor').value.trim() || null, lead_days: parseInt(document.getElementById('inFLead').value, 10) || 15,
-      min_order: parseInt(document.getElementById('inFMin').value, 10) || 0, reorder_point: parseInt(document.getElementById('inFRe').value, 10) || 0, photo_url: document.getElementById('inFPhoto').value.trim() || null };
-    if (!row.name){ err.textContent = 'Ponle nombre.'; return; }
-    const q = item ? supabase.from('supply_items').update(row).eq('id', item.id) : supabase.from('supply_items').insert(row);
-    const { error } = await q; if (error){ err.textContent = 'No se guardó: ' + error.message; return; }
-    closeInSheet(); await loadSupplies();
-  });
-  const off = document.getElementById('inFOff'); if (off) off.addEventListener('click', async () => { if (!confirm(`¿Dar de baja "${item.name}"? El historial se conserva.`)) return; await supabase.from('supply_items').update({ active: false }).eq('id', item.id); closeInSheet(); await loadSupplies(); });
-}
-document.addEventListener('click', e => {
-  if (e.target.closest('[data-in-close]')) return closeInSheet();
-  if (e.target.id === 'inBuyBtn') return openSupplyMove('compra', null);
-  if (e.target.id === 'inDeliverBtn') return openSupplyMove('entrega', null);
-  if (e.target.id === 'inNewBtn') return openSupplyForm(null);
-});
+// Insumos: ver assets/insumos.js
 
-// Etapas a nivel LOTE (Corte → Lavandería)
 const BATCH_STAGES = [
   { key: 'corte',      short: 'Corte',   label: 'Corte' },
   { key: 'confeccion', short: 'Confec',  label: 'Confección' },
@@ -3075,7 +2923,7 @@ function getBatchStages(hasProceso){
 }
 
 // === Sistema multi-proveedor + KPI dashboard ===
-let suppliers = [];              // [{id, name, token, default_unit_cost, ...}]
+// app.suppliers vive en core.app.suppliers
 let currentSupplierId = null;    // null = "Todos"
 let currentSupplier = null;      // el objeto (o null si "Todos")
 const DEFAULT_COST_COP = 25000;  // fallback si nada seteado
@@ -3087,7 +2935,7 @@ async function loadSuppliers(){
       .from('suppliers').select('id,name,token,default_unit_cost,phone,notes,flow_type,stage_days')
       .order('created_at');
     if (error) throw error;
-    suppliers = data || [];
+    app.suppliers = data || [];
     renderSupplierChips();
     updateSupplierLinkBox();
     // Re-render del pipeline: los steppers dependen del flow_type del proveedor
@@ -3095,10 +2943,10 @@ async function loadSuppliers(){
     try { renderPipeline(); } catch(_) {}
   } catch (err) {
     console.warn('No se pudo cargar suppliers:', err && err.message);
-    suppliers = [];
+    app.suppliers = [];
     renderSupplierChips();
   }
-  try { if (typeof renderSupplies === 'function' && supplyItems.length) renderSupplies(); } catch(_) {}
+  try { renderSupplies(); } catch(_) {}
 }
 
 function renderSupplierChips(){
@@ -3106,7 +2954,7 @@ function renderSupplierChips(){
   if (!el) return;
   const chips = [];
   chips.push(`<button class="sup-chip ${currentSupplierId === null ? 'active' : ''}" data-sup-select="all">Todos</button>`);
-  for (const s of suppliers){
+  for (const s of app.suppliers){
     const isActive = s.id === currentSupplierId;
     chips.push(`<button class="sup-chip ${isActive ? 'active' : ''}" data-sup-select="${s.id}" data-sup-edit>${escapeHtml(s.name)}</button>`);
   }
@@ -3118,7 +2966,7 @@ function renderSupplierChips(){
       // Long-press / doble click abre editar (sino selección normal)
       if (b.dataset.suppressClick === '1') return;
       currentSupplierId = id === 'all' ? null : id;
-      currentSupplier = suppliers.find(x => x.id === currentSupplierId) || null;
+      currentSupplier = app.suppliers.find(x => x.id === currentSupplierId) || null;
       renderSupplierChips();
       updateSupplierLinkBox();
       renderPipeline(); // re-filtrar timeline por proveedor
@@ -3144,7 +2992,7 @@ function updateSupplierLinkBox(){
     box.hidden = true;
     return;
   }
-  const s = suppliers.find(x => x.id === currentSupplierId);
+  const s = app.suppliers.find(x => x.id === currentSupplierId);
   if (!s){ box.hidden = true; return; }
   currentSupplier = s;
   document.getElementById('slbName').textContent = s.name || 'Proveedor';
@@ -3156,7 +3004,7 @@ function effectiveCost(entry, supplierId){
   if (entry && entry.unit_cost) return Number(entry.unit_cost);
   const sid = supplierId || entry?.supplier_id;
   if (sid){
-    const sup = suppliers.find(x => x.id === sid);
+    const sup = app.suppliers.find(x => x.id === sid);
     if (sup && sup.default_unit_cost) return Number(sup.default_unit_cost);
   }
   return DEFAULT_COST_COP;
@@ -3209,7 +3057,7 @@ function getProdStages(hasProceso){
 }
 // Flujo según el proveedor de la entry (simple vs full)
 function getFlowStages(entry){
-  const sup = suppliers.find(s => s.id === entry.supplier_id);
+  const sup = app.suppliers.find(s => s.id === entry.supplier_id);
   if (sup && sup.flow_type === 'simple') return PROD_STAGES_SIMPLE;
   return getProdStages(entry.has_proceso);
 }
@@ -3219,7 +3067,7 @@ function getFlowStages(entry){
 // Meta de días por etapa: suppliers.stage_days (editable en DB) con fallback
 const STAGE_DAYS_DEFAULT = { corte:4, confeccion:8, proceso:17, lavanderia:21, terminacion:4, entrega:2, planeado:1, pagado:1, entregado:3 };
 function stageGoalDays(supplierId, key){
-  const sup = suppliers.find(x => x.id === supplierId);
+  const sup = app.suppliers.find(x => x.id === supplierId);
   const v = sup && sup.stage_days && sup.stage_days[key];
   const n = v != null ? Number(v) : STAGE_DAYS_DEFAULT[key];
   return Number.isFinite(n) ? n : null;
@@ -3396,7 +3244,7 @@ function renderVariantStepperInline(v){ return renderStepperInline(v); }
 // Desglose de lote para el bottom sheet: resumen arriba, diseños como
 // lista limpia (sin tarjetas anidadas ni cajones de fecha)
 function renderBatchSheet(batch, variants){
-  const bsup = suppliers.find(x => x.id === batch.supplier_id);
+  const bsup = app.suppliers.find(x => x.id === batch.supplier_id);
   const isSimpleFlow = !!(bsup && bsup.flow_type === 'simple');
   const stages = isSimpleFlow ? PROD_STAGES_SIMPLE : getBatchStages(batch.has_proceso);
   const bTimings = computeStageTimings({
@@ -3511,7 +3359,7 @@ function renderBatchSheet(batch, variants){
 
 function renderBatchCard(batch, variants){
   // Flow-aware: lotes de proveedor "simple" (AXSPEN) usan su propio flujo
-  const bsup = suppliers.find(s => s.id === batch.supplier_id);
+  const bsup = app.suppliers.find(s => s.id === batch.supplier_id);
   const isSimpleFlow = !!(bsup && bsup.flow_type === 'simple');
   const stages = isSimpleFlow ? PROD_STAGES_SIMPLE : getBatchStages(batch.has_proceso);
   const lastIdx = batch.batch_stage ? stages.findIndex(s => s.key === batch.batch_stage) : -1;
@@ -3629,7 +3477,7 @@ function nextStageLabelFor(e){
   return next ? 'en ' + (next.long || next.label || next.short) : '✓ entregado';
 }
 function nextBatchStageLabelFor(b){
-  const sup = suppliers.find(x => x.id === b.supplier_id);
+  const sup = app.suppliers.find(x => x.id === b.supplier_id);
   const stages = (sup && sup.flow_type === 'simple') ? PROD_STAGES_SIMPLE : getBatchStages(b.has_proceso);
   const idx = b.batch_stage ? stages.findIndex(x => x.key === b.batch_stage) : -1;
   const next = stages[idx + 1];
@@ -3641,8 +3489,8 @@ function nextBatchStageLabelFor(b){
 function renderSupplierScore(){
   const el = document.getElementById('supScore');
   if (!el) return;
-  if (!suppliers.length || !pipeline.length){ el.hidden = true; return; }
-  const rows = suppliers.map(sup => {
+  if (!app.suppliers.length || !pipeline.length){ el.hidden = true; return; }
+  const rows = app.suppliers.map(sup => {
     const refs = pipeline.filter(p => p.supplier_id === sup.id);
     if (!refs.length) return null;
     let timed = 0, onTime = 0, lateSum = 0, lateCount = 0, atRisk = 0;
@@ -3712,7 +3560,7 @@ function renderWeekRail(fBatches, fStandalone, variantsByBatch){
   const keepScroll = rail.scrollLeft;
   const today = new Date(Date.now() - 5*3600e3).toISOString().slice(0, 10);
   const curMon = wkMonday(today);
-  const supName = id => { const s = suppliers.find(x => x.id === id); return s ? s.name : ''; };
+  const supName = id => { const s = app.suppliers.find(x => x.id === id); return s ? s.name : ''; };
 
   // Aplaná POR REFERENCIA (no por lote): los lotes no siempre entregan juntos,
   // así que cada diseño va a su propia semana con su propia fecha y estado.
@@ -3960,7 +3808,7 @@ function renderPipeline(){
     if (e.unit_cost) return qty * Number(e.unit_cost);
     const m = matchCatalog(e);
     if (m){ const c = productCost(m); if (c > 0) return qty * c; }
-    const sup = suppliers.find(x => x.id === e.supplier_id);
+    const sup = app.suppliers.find(x => x.id === e.supplier_id);
     if (sup && sup.default_unit_cost && Number(sup.default_unit_cost) !== DEFAULT_COST_COP){
       return qty * Number(sup.default_unit_cost);
     }
@@ -4152,7 +4000,7 @@ function renderPipeline(){
     const id = b.getAttribute(isUndo ? 'data-undo-batch' : 'data-adv-batch');
     const batch = batches.find(x => x.id === id);
     if (!batch) return;
-    const bsup = suppliers.find(x => x.id === batch.supplier_id);
+    const bsup = app.suppliers.find(x => x.id === batch.supplier_id);
     const stages = (bsup && bsup.flow_type === 'simple') ? PROD_STAGES_SIMPLE : getBatchStages(batch.has_proceso);
     const idx = batch.batch_stage ? stages.findIndex(x => x.key === batch.batch_stage) : -1;
     const nIdx = isUndo ? idx - 1 : idx + 1;
@@ -4216,7 +4064,7 @@ function renderVencidas(fPipeline){
   const rows = (fPipeline || pipeline).filter(e => e.status === 'vencido').sort((a, b) => String(a.tentative_date).localeCompare(String(b.tentative_date)));
   wrap.hidden = !rows.length; if (!rows.length) return;
   document.getElementById('sbVencMeta').textContent = `${rows.length}, ${rows.reduce((n, e) => n + (e.quantity || 0), 0).toLocaleString('es-CO')} unidades`;
-  rail.innerHTML = rows.map(e => { const img = e.photo_url || findCatalogPhoto(e.product_name, e.product_gid); const sup = suppliers.find(s => s.id === e.supplier_id);
+  rail.innerHTML = rows.map(e => { const img = e.photo_url || findCatalogPhoto(e.product_name, e.product_gid); const sup = app.suppliers.find(s => s.id === e.supplier_id);
     return `<div class="inc"><div class="k">${escapeHtml(sup?.name || 'Sin taller')}</div><div class="hd">${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : '<span class="gl">?</span>'}<div style="min-width:0"><div class="n">${(e.quantity || 0).toLocaleString('es-CO')}<small>unidades</small></div><div class="t">${escapeHtml(e.design_name || e.product_name)}</div></div></div>
       <div class="s">Prometida el ${rtFmtD(String(e.tentative_date_end || e.tentative_date).slice(0,10))}${e.stage ? ', iba en ' + escapeHtml(e.stage) : ''}</div>
       <div class="sh-acts" style="margin-top:6px"><button class="sh-btn" data-venc-reopen="${e.id}" style="padding:8px 12px;font-size:12px">Reabrir</button><button class="sh-btn" data-venc-cancel="${e.id}" style="padding:8px 12px;font-size:12px;color:var(--red-out)">Cancelar</button></div></div>`; }).join('');
@@ -4248,7 +4096,7 @@ function renderStageBoard(fBatches, fPipeline){
       if (!at || at < since) return;
     }
     const b = e.batch_id ? batchOf(e.batch_id) : null;
-    const sup = suppliers.find(x => x.id === (e.supplier_id || (b && b.supplier_id)));
+    const sup = app.suppliers.find(x => x.id === (e.supplier_id || (b && b.supplier_id)));
     const tm = cur.timing;
     const over = !!(tm && tm.goal != null && tm.days != null && tm.days > tm.goal);
     const promised = e.tentative_date || (b && b.tentative_date) || null;
@@ -4259,7 +4107,7 @@ function renderStageBoard(fBatches, fPipeline){
   // Lotes sin referencias (el lote entero avanza como una sola cosa)
   (fBatches || []).forEach(b => {
     if ((fPipeline || []).some(e => e.batch_id === b.id)) return;
-    const sup = suppliers.find(x => x.id === b.supplier_id);
+    const sup = app.suppliers.find(x => x.id === b.supplier_id);
     const stages = (sup && sup.flow_type === 'simple') ? PROD_STAGES_SIMPLE : getBatchStages(b.has_proceso);
     const t = computeStageTimings({ stage: b.batch_stage, stage_history: b.batch_stage_history, created_at: b.created_at, supplier_id: b.supplier_id }, stages);
     const cur = t.items[t.lastDoneIdx + 1];
@@ -4374,7 +4222,7 @@ function openEntryModal(id, prefill){
   document.getElementById('entryPhotoDate').value = e && e.photo_date ? e.photo_date : '';
   document.getElementById('entryQuantity').value = e && e.quantity ? e.quantity : (prefill?.quantity || '');
   document.getElementById('entryCost').value = e && e.unit_cost ? e.unit_cost : '';
-  { const g = document.getElementById('entryGarra'); g.innerHTML = '<option value="">Sin garra</option>' + (supplyItems || []).filter(x => x.kind === 'garra' && x.active).map(x => `<option value="${x.id}">${escapeHtml(x.name)}</option>`).join(''); g.value = e && e.garra_id ? e.garra_id : ''; }
+  { const g = document.getElementById('entryGarra'); g.innerHTML = '<option value="">Sin garra</option>' + garraItems().map(x => `<option value="${x.id}">${escapeHtml(x.name)}</option>`).join(''); g.value = e && e.garra_id ? e.garra_id : ''; }
   document.getElementById('entryHasProceso').checked = e ? (e.has_proceso !== false) : true;
   // Curva de tallas
   const curve = (e && e.size_curve && typeof e.size_curve === 'object') ? e.size_curve : (prefill?.sizeCurve || {});
@@ -4452,7 +4300,7 @@ document.getElementById('entrySave').addEventListener('click', async () => {
     quantity, size_curve: sizeCurve, has_proceso: hasProceso,
     unit_cost: unitCost,
     garra_id: document.getElementById('entryGarra').value || null,
-    supplier_id: currentSupplier ? currentSupplier.id : (suppliers[0]?.id || null),
+    supplier_id: currentSupplier ? currentSupplier.id : (app.suppliers[0]?.id || null),
   };
   let error;
   if (editingEntryId){
@@ -4507,7 +4355,7 @@ document.getElementById('batchSave').addEventListener('click', async () => {
     name, total_quantity: qty, tentative_date: date,
     has_proceso: hasProceso, notes,
     unit_cost: unitCost,
-    supplier_id: currentSupplier ? currentSupplier.id : (suppliers[0]?.id || null),
+    supplier_id: currentSupplier ? currentSupplier.id : (app.suppliers[0]?.id || null),
     updated_at: new Date().toISOString(),
   };
   let error;
@@ -4597,7 +4445,7 @@ const supplierModal = document.getElementById('supplierModal');
 let editingSupplierId = null;
 function openSupplierModal(id){
   editingSupplierId = id || null;
-  const s = id ? suppliers.find(x => x.id === id) : null;
+  const s = id ? app.suppliers.find(x => x.id === id) : null;
   document.getElementById('supplierModalTitle').textContent = s ? 'Editar proveedor' : 'Nuevo proveedor';
   document.getElementById('supName').value  = s ? s.name : '';
   document.getElementById('supPhone').value = s && s.phone ? s.phone : '';
@@ -4633,7 +4481,7 @@ document.getElementById('supSave').addEventListener('click', async () => {
 });
 document.getElementById('supDelete').addEventListener('click', async () => {
   if (!editingSupplierId) return;
-  const s = suppliers.find(x => x.id === editingSupplierId);
+  const s = app.suppliers.find(x => x.id === editingSupplierId);
   if (!confirm(`¿Eliminar proveedor "${s?.name}"? Sus lotes/jeans quedarán sin proveedor.`)) return;
   const { error } = await supabase.from('suppliers').delete().eq('id', editingSupplierId);
   if (error){ document.getElementById('supError').textContent = 'Error: ' + error.message; return; }
