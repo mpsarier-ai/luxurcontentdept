@@ -10,7 +10,7 @@ está desactualizado o este archivo lo está: arreglar uno de los dos en el mism
 ## Cómo está hecho
 
 - **Front**: HTML + CSS + JavaScript sin framework ni build, con módulos ES. `index.html` es el
-  hub (Inicio, Marketing, Producción, Analytics, Bodega, Envíos): trae el HTML, el Inicio, el login
+  hub (Inicio, Marketing, Producción, Inventario, Tienda, Envíos, Analytics): trae el HTML, el Inicio, el login
   y los calendarios; cada sección vive en `assets/<seccion>.js` y todas comparten `assets/core.js`
   (cliente de Supabase, formatos, equipo y permisos, y el estado común `app`: user, catalog,
   pipeline, batches, suppliers). Las demás páginas son independientes (ver `DESIGN-SYSTEM.md`).
@@ -24,10 +24,11 @@ está desactualizado o este archivo lo está: arreglar uno de los dos en el mism
 
 ```
 index.html              hub: HTML, Inicio, login, calendarios (≈120 KB)
-assets/                 index.css · core.js · nav.js · produccion · insumos · plan-compra · bodega
+assets/                 index.css · core.js · nav.js · produccion · insumos · plan-compra · bodega (inventario)
+                        caja (tienda: caja, transferencias, saldos, pendientes)
                         envios · fashionalytics · analytics · tienda-stats · trimestre · lanzamientos
 calendars/calendar.html semana de contenido (día/semana, piezas, aprobación)
-bodega.html             bodega en 3D: casa ↔ tienda, traslados y recepción
+bodega.html             bodega en 3D: cajas bodega → tienda y su recepción (escribe en inv_moves)
 coleccion.html          Atelier: referencias y órdenes de colección (permiso 'collection')
 supplier.html           portal del proveedor por token (sin login)
 tienda.html             contador y meta diaria de la tienda física (por token)
@@ -40,8 +41,8 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
 
 ## Reglas que no se negocian
 
-1. **Las vistas son la verdad.** Stock de casa = `bodega_stock`; casa vs tienda =
-   `bodega_casa_tienda`; qué está en producción = `pipeline_abierto`; cuánto insumo hay y falta =
+1. **Las vistas son la verdad.** Stock de tienda y bodega = `inv_stock`; por talla con Shopify al
+   lado = `inv_por_talla`; qué está en producción = `pipeline_abierto`; cuánto insumo hay y falta =
    `supply_stock` / `supply_balance`; cómo va una semana = `calendar_week_stats`; si los datos
    están frescos = `sync_health`. El front no recalcula lo que una vista ya dice.
 2. **Permisos como datos.** Todo sale de `team_members` (`role`, `can_approve`, `perms`,
@@ -58,9 +59,14 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
    vencido y sin consumir. Garras solo aplican a la referencia que las lleva (`garra_id`); taches
    solo a Createxa y van 2 por jean. El consumo se registra solo al llegar a proceso/lavandería/
    terminación/entrega o al marcar `llego`.
-6. **Bodega.** Medellín en Shopify = casa + tienda. Casa es el libro mayor `bodega_moves`
-   (recepción, traslado, devolución, ajuste); tienda = Medellín − casa. `medellin_stock` se
-   fotografía cada 30 min. Un conteo físico genera ajustes, nunca sobreescribe.
+6. **Inventario (modelo de Isa).** Tienda y bodega son cada una un libro propio: `inv_moves`
+   (cabecera: ingreso, salida, venta, traslado, ajuste) + `inv_lines` (±unidades por producto ×
+   talla × ubicación). Shopify Medellín (`medellin_stock`, foto cada 30 min) solo se compara
+   ("vs Shopify") y sugiere qué subir. Las ventas POS de Medellín se descuentan solas
+   (`venta-pos-AAAA-MM-DD`, cada 15 min); los pedidos web se descuentan en "Por revisar" con id
+   `pedido-web-N`, que impide descontarlos dos veces. Deshacer = `anulado_at`; editar = líneas
+   viejas con `replaced_at`. Un conteo genera un ajuste, nunca sobreescribe. Caja y transferencias
+   piden el permiso `caja`.
 7. **Supabase por MCP: sin `drop`.** Las sentencias con `drop` (y `apply_migration`) piden una
    confirmación que no llega a pantalla y se quedan colgadas. Usar `create or replace`, `alter …
    add column if not exists`, `revoke`/`grant`, una sentencia lógica por llamada. Lo aplicado se
@@ -78,6 +84,8 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
 |---|---|---|
 | refresh-shopify | 30 min | `shopify_catalog`, `pos_daily`, `online_daily`, `avisame_requests`, `calendars.shopify_data` |
 | refresh-medellin (bodega-shopify snapshot) | 30 min | `medellin_stock` |
+| inv-shopify (sync) | 15 min | `shop_orders` (3 días) y ventas POS de hoy y ayer en `inv_moves` |
+| inv-catalogo (inv-shopify catalogo) | 5:20 am | `inv_products.product_gid` y `archivado` |
 | refresh-logistics | 15 min | `shipments` (Shopify + Envíoclick) |
 | refresh-channels | 1 h | `sales_channel_daily` |
 | refresh-demand | 6 h | `product_intent`, `store_funnel_daily`, `store_searches` |

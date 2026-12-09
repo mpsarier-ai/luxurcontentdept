@@ -63,15 +63,32 @@ Triggers: `touch_pipeline` (updated_at, status_changed_at), `pipeline_set_catego
 Regla: necesita = Σ quantity × per_jean sobre `pipeline_abierto` del proveedor, no vencido y sin
 consumo; garras solo donde `garra_id` = item; taches solo Createxa (`only_supplier_id`), 2/jean.
 
-## Bodega (casa y tienda)
+## Inventario de tienda y bodega (desde dic 2026, modelo de la app de Isa)
+
+Detalle y SQL en `supabase/sql/inventario.sql`.
 
 | Objeto | Qué guarda | Escribe | Lee |
 |---|---|---|---|
-| `bodega_moves` | libro mayor de la casa: kind (`recepcion`/`traslado`/`devolucion`/`ajuste`), product_gid, size, qty, from_loc/to_loc (`casa`/`tienda`/`proveedor`/`conteo`), batch_name, shopify_synced, created_by | app, bodega.html | vistas |
-| `bodega_transfers` | traslado casa→tienda con lines[], status, received_at/by, received_lines | app, bodega.html | bodega.html |
+| `inv_products` | catálogo del inventario: id (slug estable), nombre, seccion (JEANS/TOPS/TANK TOPS/MAI PETIT), orden, tallas[], archivado, product_gid | migración, inv-shopify (catálogo) | vistas, app |
+| `inv_moves` | cabecera: tipo (`base`/`ingreso`/`salida`/`venta`/`traslado`/`ajuste`), ubic, cambio, fecha, ref, nota, pedidos[], source, ext_hash, anulado_at/by | app, bodega.html, inv-shopify (POS) | vistas, app |
+| `inv_lines` | ±qty por (product_id, size, loc tienda/bodega); replaced_at cuando el movimiento se rehízo | igual | vistas |
+| `shop_orders` | copia de pedidos de Shopify: líneas con cantidad_actual, POS Medellín/otra, cancelado, pasarela, efectivo | inv-shopify (15 min) | app (Por revisar, caja, transferencias) |
+| `inv_revision` | pedidos marcados "no sale de aquí" | app | app |
+| `inv_nosubir` | tallas que no se suben a tienda | app | vista, app |
+| `caja_moves` | entradas y salidas manuales de efectivo (perm `caja`) | app | app |
+| `pagos` | método y cuenta de cada pedido por transferencia (perm `caja`) | app | app |
+| `saldos` | saldos a favor, por cobrar y cambios pendientes de clientas | app | app |
+| `tienda_pendientes` | pendientes del equipo con historial | app | app |
+| `inv_settings` | caja_inicio, revisar_desde, cuentas, hoja_id | migración | app |
+| `inv_import_chunks` | paquete cifrado de la migración (vaciado) | MCP | service role |
 | `medellin_stock` | foto de Shopify Medellín por (product_gid, size): available, title, image | bodega-shopify (snapshot, 30 min) | vista |
-| **vista `bodega_stock`** | en_casa por producto y talla | — | app, bodega.html |
-| **vista `bodega_casa_tienda`** | medellin, casa, tienda (= medellin − casa), foto | — | app (Cantidades) |
+| `bodega_transfers` | cajas bodega→tienda de la bodega 3D: lines[], status, received_* | bodega.html | bodega.html |
+| **vista `inv_stock`** | saldo por (product_id, size, loc), sin anulados ni reemplazados | — | vista, app |
+| **vista `inv_por_talla`** | por producto × talla: tienda, bodega, shopify, diferencia, imagen, no_subir | — | app, bodega.html |
+
+Funciones (solo service role): `inv_import_isa`, `inv_import_isa_compacto`, `inv_upsert_shop_orders`,
+`inv_pos_dia(fecha)`, `inv_sync_catalogo`. Sin uso desde la migración: `bodega_moves`, `bodega_stock`,
+`bodega_casa_tienda` (se borran cuando haya ventana con confirmación).
 
 ## Ventas, demanda y analítica
 

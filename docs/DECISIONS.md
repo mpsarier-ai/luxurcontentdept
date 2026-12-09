@@ -6,6 +6,25 @@ la vieja.
 
 ---
 
+## 2026-12 · Inventario con el modelo de Isa: tienda y bodega, cada una su libro
+
+**Contexto.** Ops llevaba la casa como libro mayor y calculaba la tienda como Shopify Medellín −
+casa. Isa, mientras tanto, manejaba el inventario real en su propia app (base + movimientos por
+ubicación, ventas POS descontadas de noche, "por revisar", caja y pendientes). Había dos verdades.
+
+**Decisión.** Una sola app: Ops adopta el modelo de Isa y ella deja la suya. Tienda y bodega son
+libros propios (`inv_moves` + `inv_lines`); Shopify solo se compara. Las ventas POS se rehacen cada
+15 min (no de noche) con un hash que evita reescribir si nada cambió. Los pedidos web se descuentan
+con id `pedido-web-N` para que no se descuenten dos veces. El asistente es por reglas con tarjeta
+de confirmación, no un modelo de lenguaje: nada se guarda sin que alguien toque Confirmar.
+
+**Migración.** Todo lo anterior al conteo del 29/11 entra como un saldo por talla y ubicación;
+los 119 movimientos posteriores, con detalle. Se verificó talla por talla: 0 diferencias (tienda
+533, bodega 952). El paquete viajó cifrado por el MCP; nunca por el repo, que es público.
+
+**Pendiente.** La app de Shopify de Ops no tiene `read_returns`, así que los cambios se leen de
+`cantidad_actual`. La hoja de Drive de la tienda no está compartida con nada que Ops pueda leer.
+
 ## 2026-12 · Las vistas de Postgres son la única fuente de verdad
 
 **Decisión.** Todo cálculo que dos pantallas puedan responder distinto vive en una vista:
