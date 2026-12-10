@@ -8,6 +8,8 @@
 //   {action:"pos", dias:["2026-12-08"]}     rehace las ventas POS de esos días (desde shop_orders).
 //   {action:"catalogo"}                     cron diario: casa product_gid y archiva lo que ya no está en
 //                                           Shopify (nunca algo que todavía tenga unidades).
+//   {action:"top", desde, hasta}            lo llama la app: más vendidos por producto entre dos fechas
+//                                           (ShopifyQL, ventas netas). Solo equipo.
 //   {action:"pedido", numero:"14150"}       lo llama la app: trae un pedido por número. Solo equipo
 //                                           (verifica el JWT de quien llama con is_team_member()).
 // Las escrituras van por funciones SQL (inv_upsert_shop_orders, inv_pos_dia, inv_sync_catalogo) que
@@ -155,11 +157,31 @@ async function catalogo() {
   return { error: "catálogo demasiado largo, no se tocó nada" };
 }
 
-async function pedido(req: Request, numero: string) {
+async function esEquipo(req: Request) {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt || jwt === ANON_KEY) return { status: 401, body: { error: "Inicia sesión" } };
-  const esEquipo = await rpc("is_team_member", {}, jwt, ANON_KEY).catch(() => false);
-  if (esEquipo !== true) return { status: 403, body: { error: "Solo el equipo" } };
+  const ok = await rpc("is_team_member", {}, jwt, ANON_KEY).catch(() => false);
+  if (ok !== true) return { status: 403, body: { error: "Solo el equipo" } };
+  return null;
+}
+
+// Más vendidos entre dos fechas (Bogotá, inclusivas), como los reportes de Shopify: ShopifyQL sobre
+// ventas netas (descuenta devoluciones). Solo equipo.
+async function top(req: Request, body: any) {
+  const no = await esEquipo(req); if (no) return no;
+  const ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""));
+  if (!ok(body.desde) || !ok(body.hasta)) return { status: 400, body: { error: "Fechas inválidas" } };
+  const d = await gql(`query($q:String!){ shopifyqlQuery(query:$q){ parseErrors tableData{ rows } } }`,
+    { q: `FROM sales SHOW net_items_sold, net_sales GROUP BY product_title SINCE ${body.desde} UNTIL ${body.hasta} ORDER BY net_items_sold DESC LIMIT 300` });
+  const r = d.shopifyqlQuery;
+  if (r?.parseErrors?.length) return { status: 500, body: { error: r.parseErrors.join("; ") } };
+  const rows = (r?.tableData?.rows || []).map((x: any) => ({ titulo: x.product_title, unidades: +x.net_items_sold || 0, ventas: Math.round(+x.net_sales || 0) }))
+    .filter((x: any) => x.titulo && x.unidades !== 0);
+  return { status: 200, body: { desde: body.desde, hasta: body.hasta, rows } };
+}
+
+async function pedido(req: Request, numero: string) {
+  const no = await esEquipo(req); if (no) return no;
   const n = String(numero || "").replace(/\D/g, "");
   if (!n) return { status: 400, body: { error: "Falta el número" } };
   const d = await gql(`{ orders(first:1, query:"name:${n}"){ nodes{ ${ORDER_FIELDS} } } }`);
@@ -178,6 +200,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = body.action || "sync";
     if (action === "pedido") { const r = await pedido(req, body.numero); return json(r.status, r.body); }
+    if (action === "top") { const r = await top(req, body); return json(r.status, r.body); }
     if (action === "sync") return json(200, await sync(body));
     if (action === "pos") {
       const out = [];

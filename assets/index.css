@@ -1718,3 +1718,10 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 #hubFashionalytics .sm-cal{max-width:none!important;width:100%}
 #hubFashionalytics .sm-cal .dc:not(.ok):not(.warn):not(.bad):not(.live):not(.fut):not(.gap){background:var(--cream)}
 @media (max-width:699px){#smCards .sm-card .gp{font-size:30px}#smCards .sm-card .mn{flex-wrap:wrap;gap:4px}}
+/* Top jeans por fechas */
+.fa-top-per{margin:2px 0 12px;flex-wrap:nowrap}
+.fa-top-per button{font-size:11.5px;padding:6px 12px}
+.fa-top-fechas{display:flex;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+.fa-top-fechas label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--grey)}
+.fa-top-fechas input{border:none;background:var(--cream);border-radius:12px;padding:8px 10px;font-family:'Poppins',sans-serif;font-size:13px}
+.fa-bar-val small{display:block;font-size:10px;color:var(--grey);font-weight:400}
