@@ -1627,3 +1627,28 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 .rz-dot{font-weight:400}
 .rz-dot.huge{font-weight:400}
 .rz-ring-n .rz-dot{font-weight:500}
+
+/* ═══ Analytics · tarjetas del resumen que abren su detalle, y el detalle con el mismo estilo ═══ */
+.rz-go{cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.rz-go:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(0,0,0,.05),0 16px 36px rgba(0,0,0,.08)}
+.rz-go:active{transform:scale(.985)}
+.rz-go:focus-visible{outline:2px solid var(--black);outline-offset:3px}
+.rz-dem{grid-column:1/-1;display:flex;flex-direction:column;justify-content:space-between;min-height:110px;background:linear-gradient(135deg,var(--paper) 0%,#f6e3e7 100%)}
+.rz-dem-t{font-family:'Poppins',sans-serif;font-size:17px;letter-spacing:-.02em;line-height:1.25;margin-top:6px;max-width:30ch}
+.rz-arrow{position:absolute;right:18px;bottom:14px;width:34px;height:34px;border-radius:50%;background:var(--black);color:var(--cream);display:grid;place-items:center;font-size:15px}
+@media (min-width:700px){.rz-stock{grid-column:span 4}.rz-dem{grid-column:span 12;min-height:96px}}
+.rz-back{display:flex;align-items:center;gap:14px;margin:4px 0 18px}
+.rz-back h2{font-family:'Poppins',sans-serif;font-weight:400;font-size:30px;letter-spacing:-.03em}
+/* Detalle: mismas tarjetas, números de puntos y pills */
+#hubFashionalytics.an-detail .prod-kpi{background:var(--paper);border-radius:26px!important;padding:16px 18px!important;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.04)}
+#hubFashionalytics.an-detail .pk-label{font-family:'Poppins',sans-serif;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--grey)}
+#hubFashionalytics.an-detail .pk-num{font-family:'Doto','Poppins',monospace!important;font-weight:400!important;font-size:40px!important;margin-top:8px}
+#hubFashionalytics.an-detail .mk-tabs{gap:6px;margin-bottom:14px}
+#hubFashionalytics.an-detail .mk-tab{background:transparent;border:1px solid var(--line);font-family:'Poppins',sans-serif;font-size:12.5px;font-weight:500;padding:7px 14px}
+#hubFashionalytics.an-detail .mk-tab.active{background:var(--black);border-color:var(--black);color:var(--cream)}
+#hubFashionalytics.an-detail .st-chart-card,#hubFashionalytics.an-detail .fa-top,#hubFashionalytics.an-detail .fa-mix,#hubFashionalytics.an-detail .fa-card,#hubFashionalytics.an-detail .empty-state{border-radius:26px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.04)}
+#hubFashionalytics.an-detail .section-title{font-family:'Poppins',sans-serif;font-weight:400;font-style:normal;font-size:22px;letter-spacing:-.02em;margin:18px 2px 10px}
+#hubFashionalytics.an-detail .sm-card .gp,#hubFashionalytics.an-detail .need-m .gp{font-family:'Doto','Poppins',monospace;font-weight:400}
+#hubFashionalytics.an-detail .dm-funnel>*{border-radius:22px}
+.sub-tabs[hidden]{display:none!important}
+@media (max-width:699px){#hubFashionalytics.an-detail .pk-num{font-size:30px!important}.rz-back h2{font-size:24px}}

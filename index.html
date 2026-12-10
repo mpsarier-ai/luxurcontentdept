@@ -216,15 +216,16 @@
     <button class="hub-back" data-hub-back>Inicio</button>
 
     <div id="anResumen"><div class="fa-empty">Cargando el resumen…</div></div>
-    <div class="eyebrow rz-detalle"><span>Detalle</span></div>
-    <div class="sub-tabs" data-tabs="an">
+    <div class="rz-back" id="anBack" hidden><button class="rz-all" data-rz-back>‹ Resumen</button><h2 id="anDetTitle"></h2></div>
+    <!-- Las pestañas siguen existiendo (las usa el resumen para abrir cada panel), pero no se muestran -->
+    <div class="sub-tabs" data-tabs="an" hidden>
       <button class="on" data-tab="semaforo">Semáforo</button>
       <button data-tab="tienda">Tienda</button>
       <button data-tab="online">Online</button>
       <button data-tab="demanda">Demanda</button>
       <button data-tab="jeans">Jeans</button>
     </div>
-    <div data-panel="an:semaforo">
+    <div data-panel="an:semaforo" hidden>
       <div class="sm-seg" id="smSeg" role="tablist" aria-label="Canal"></div>
       <div class="sm-seg sm-unit" id="smUnitSeg" role="tablist" aria-label="Medir en"></div>
       <div class="rail" id="smCards"></div>
