@@ -11,7 +11,7 @@
 <title>LUXUR — Content Operations</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@500;600;700&family=Doto:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/index.css">
 </head>
 <body>
@@ -215,9 +215,8 @@
   <section id="hubFashionalytics" class="hub-section" hidden>
     <button class="hub-back" data-hub-back>Inicio</button>
 
-    <div class="eyebrow"><span id="anChannelsLbl">Canales este mes</span></div>
-    <div class="rail" id="anChannels"><div class="empty-state">Cargando ventas…</div></div>
-    <div class="rail-hint" id="anChannelsHint">Presupuesto de Juliana contra la venta real del mes, por canal</div>
+    <div id="anResumen"><div class="fa-empty">Cargando el resumen…</div></div>
+    <div class="eyebrow rz-detalle"><span>Detalle</span></div>
     <div class="sub-tabs" data-tabs="an">
       <button class="on" data-tab="semaforo">Semáforo</button>
       <button data-tab="tienda">Tienda</button>
@@ -717,6 +716,7 @@ import { app, supabase, SUPABASE_URL, daysSinceCreated, FA_SIZE_ORDER, sizeOrder
 import { loadStoreStats } from "./assets/tienda-stats.js";
 import { loadProductStatus, renderProductStatus, faAnalyze, faRefineUrgency, faFindActive, onCatalogLoaded } from "./assets/fashionalytics.js";
 import { renderChannels, renderSemaforo, smLoad, smSummary, smVal, smMill } from "./assets/analytics.js";
+import { renderResumen } from "./assets/resumen.js";
 import { TD, loadPac, renderTrimestre } from "./assets/trimestre.js";
 import { loadNeedPlan, renderNeed } from "./assets/plan-compra.js";
 import { loadLaunches, openLaunchSheet, openLaunchForProduct } from "./assets/lanzamientos.js";
@@ -1751,7 +1751,7 @@ async function renderHomeHero(){
 
 async function loadCalendars(){
   loadPac().then(() => { renderTrimestre(); renderWeekNow().catch(e => console.warn('semana', e)); }).catch(e => console.warn('trimestre', e));
-  renderChannels().catch(e => console.warn('canales', e));
+  renderResumen().catch(e => console.warn('resumen', e));
   renderSemaforo(true).catch(e => console.warn('semáforo', e));
   const { data, error } = await supabase
     .from('calendars')

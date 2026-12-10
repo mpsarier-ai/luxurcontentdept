@@ -1,5 +1,5 @@
 // LUXUR Ops · analytics.js
-// Analytics: Canales arriba de todo (presupuesto contra venta real por canal, reglas J5–J8) y Semáforo diario del
+// Analytics: renderChannels (sin uso desde el Resumen integrado, assets/resumen.js) y Semáforo diario del
 // presupuesto (budget_daily contra sales_channel_daily, por canal o total, en pesos o unidades).
 // El Inicio reutiliza smLoad/smSummary/smVal/smMill para su frase del día.
 import { app, supabase, escapeHtml } from './core.js';
