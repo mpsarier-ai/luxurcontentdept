@@ -1774,3 +1774,33 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 @media (min-width:1280px){.fj-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:699px){.fj-g{min-width:136px}.fj-g .rz-dot{font-size:32px}}
 .rz-back[hidden],#anResumen[hidden]{display:none!important}
+.fj-hit{display:block;color:#2f6b2a;font-weight:600;margin-bottom:4px}
+
+/* Semáforo · "Cómo va el mes" y calendario más visual */
+.sm-pace{margin:0 0 18px;padding:16px 18px 12px}
+.sm-pace[hidden]{display:none}
+.sm-pace-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.sm-pace-n{display:flex;align-items:baseline;gap:8px;margin-top:6px}.sm-pace-n .rz-dot{font-size:34px}.sm-pace-n span:last-child{font-size:12.5px;color:var(--grey)}
+.sm-pace-svg{display:block;width:100%;height:190px}
+.sm-pace-svg .ax{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.sm-pace-svg .ar{fill:url(#none);fill:rgba(232,80,124,.14)}
+.sm-pace-svg .rl{fill:none;stroke:#e8507c;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.sm-pace-svg .gl{fill:none;stroke:var(--black);stroke-width:1.5;stroke-dasharray:5 5;vector-effect:non-scaling-stroke;opacity:.55}
+.sm-pace-svg .pt{fill:#e8507c;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}
+.sm-pace-svg rect.g{fill:rgba(0,0,0,.07)}
+.sm-pace-svg rect.s{fill:#c9c5bd}.sm-pace-svg rect.s.ok{fill:#7ac143}.sm-pace-svg rect.s.warn{fill:#e5a63b}.sm-pace-svg rect.s.bad{fill:#d0574f}.sm-pace-svg rect.s.hoy{fill:var(--black)}
+.sm-pace-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--grey);margin-top:6px}
+.sm-pace-leg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.sm-pace-leg .l1{background:#e8507c}.sm-pace-leg .l2{background:var(--black);opacity:.5}.sm-pace-leg .l3{height:8px;width:6px;background:#7ac143}
+/* calendario: cada casilla se llena según su % */
+#hubFashionalytics .sm-cal .dc{overflow:hidden;position:relative}
+#hubFashionalytics .sm-cal .dc .fl{position:absolute;left:0;right:0;bottom:0;background:currentColor;opacity:.16;pointer-events:none;border-radius:0}
+#hubFashionalytics .sm-cal .dc .n,#hubFashionalytics .sm-cal .dc .p{position:relative}
+#hubFashionalytics .sm-cal .dc .p{white-space:nowrap;max-width:100%;overflow:hidden}
+@media (max-width:699px){
+  #hubFashionalytics .sm-cal{padding:12px 10px;gap:4px}
+  #hubFashionalytics .sm-cal .dc{padding:4px 3px;border-radius:10px;aspect-ratio:1/1.15}
+  #hubFashionalytics .sm-cal .dc .n{font-size:9.5px;padding-left:1px}
+  #hubFashionalytics .sm-cal .dc .p{font-family:'Poppins',sans-serif;font-size:9.5px;font-weight:600;letter-spacing:-.03em}
+  .sm-pace-svg{height:150px}
+}

@@ -320,11 +320,26 @@ function _renderProductStatusInner(){
 
   // ═══ Panel útil: qué hacer con cada jean ═══
   // Grupos de decisión (sobre las categorías de faAnalyze ya refinadas)
-  const grupoDe = a => (a.cat === 'r1' || a.cat === 'sold') ? 'producir'
-    : a.cat === 'r3' || (a.lostUnits > 0 && a.cat !== 'liquidar') ? 'tallas'
-    : a.cat === 'r2' ? 'planear' : (a.cat === 'push' || a.cat === 'sobre') ? 'empujar'
-    : a.cat === 'liquidar' ? 'liquidar' : a.cat === 'broken' ? 'revisar' : 'sanos';
-  analyzed.forEach(x => { x.g = grupoDe(x.a); x.sug = faSugerido(x.a); });
+  // Velocidad real: unidades por mes promediando la vida del producto (90 días si los tiene; si es
+  // más nuevo, desde que salió). Así un jean que tardó meses en agotarse no parece "rápido" solo
+  // porque sus últimas unidades salieron este mes, y uno recién lanzado no se juzga con 30 días vacíos.
+  analyzed.forEach(x => { x.rate = faRitmo(x.a); });
+  const rates = analyzed.map(x => x.rate).filter(r => r > 0).sort((a, b) => a - b);
+  const medRate = rates.length ? rates[Math.floor(rates.length / 2)] : 6;
+  const rapido = x => x.rate >= Math.max(6, medRate);
+  const grupoDe = x => {
+    const a = x.a, nuevo = a.age < 30;
+    if (a.cat === 'broken') return 'revisar';
+    // Éxito temprano: recién lanzado, vendiendo rápido y con menos de 4 semanas de stock → producir ya
+    if (nuevo && rapido(x) && x.rate > 0 && Math.max(0, a.stockReal) / x.rate * 4.3 < 4) return 'producir';
+    if (a.cat === 'liquidar') return nuevo ? 'nuevos' : 'liquidar';
+    if (a.cat === 'r1' || a.cat === 'sold') return rapido(x) ? 'producir' : nuevo ? 'nuevos' : 'lentos';
+    if (a.cat === 'r3' || a.lostUnits > 0) return rapido(x) ? 'tallas' : nuevo ? 'nuevos' : 'sanos';
+    if (a.cat === 'r2') return rapido(x) ? 'planear' : nuevo ? 'nuevos' : 'sanos';
+    if (a.cat === 'push' || a.cat === 'sobre') return nuevo ? 'nuevos' : 'empujar';
+    return nuevo ? 'nuevos' : 'sanos';
+  };
+  analyzed.forEach(x => { x.g = grupoDe(x); x.sug = faSugerido(x.a); });
   const G = FA_GRUPOS.map(g => ({ ...g, items: analyzed.filter(x => x.g === g.k).sort((a, b) => (b.a.lostUnits - a.a.lostUnits) || (b.a.u30 - a.a.u30)) })).filter(g => g.items.length);
   if (faGrupo !== 'todos' && !G.some(g => g.k === faGrupo)) faGrupo = 'todos';
   const n = k => (G.find(g => g.k === k)?.items.length || 0);
@@ -377,11 +392,19 @@ const FA_GRUPOS = [
   { k: 'producir', t: 'Producir ya', s: 'se agotan y venden bien', tono: 'bad' },
   { k: 'tallas', t: 'Tallas agotadas', s: 'pierden ventas por talla', tono: 'warn' },
   { k: 'planear', t: 'Planear restock', s: 'van rápido, aún hay', tono: 'warn' },
-  { k: 'empujar', t: 'Empujar con pauta', s: 'hay stock, venden poco', tono: 'rosa' },
+  { k: 'nuevos', t: 'Recién lanzados', s: 'menos de 30 días: dales tiempo', tono: '' },
+  { k: 'empujar', t: 'Empujar con pauta', s: 'más de 30 días, venden poco', tono: 'rosa' },
+  { k: 'lentos', t: 'Agotados lentos', s: 'tardaron en venderse: no repetir', tono: '' },
   { k: 'liquidar', t: 'Liquidar', s: 'viejos y casi sin venta', tono: '' },
   { k: 'revisar', t: 'Revisar inventario', s: 'stock negativo en Shopify', tono: '' },
   { k: 'sanos', t: 'Van bien', s: 'nada que hacer', tono: 'ok' },
 ];
+// Unidades al mes promediando la vida del producto
+export function faRitmo(a){
+  if (a.age >= 90 && a.u90 != null) return a.u90 / 3;
+  if (a.age >= 30) return a.u90 != null ? Math.min(a.u30, a.u90 / (Math.min(a.age, 90) / 30)) : a.u30;
+  return a.age > 0 ? a.u30 * 30 / Math.max(7, a.age) : a.u30;   // nuevo: proyecta su ritmo diario
+}
 // Cubrir 8 semanas de venta (4 de producción + 4 en tienda) con lo que vende cada talla
 function faSugerido(a){
   const ORD = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'], oi = t => { const i = ORD.indexOf(String(t).toUpperCase()); return i < 0 ? 99 : i; };
@@ -394,14 +417,16 @@ const fjAlcance = a => {
   const sem = a.stockReal / a.u30 * 4.3;
   return sem < 1 ? 'alcanza para días' : sem > 26 ? 'alcanza para más de 6 meses' : `alcanza para ${Math.round(sem)} ${Math.round(sem) === 1 ? 'semana' : 'semanas'}`;
 };
-function faJeanCard({ p, a, g, sug }){
+function faJeanCard({ p, a, g, sug, rate }){
   const im = p.image || findCatalogPhoto(p.title, p.gid);
   const grp = FA_GRUPOS.find(x => x.k === g) || {};
   const ORD = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'], oi = t => { const i = ORD.indexOf(String(t).toUpperCase()); return i < 0 ? 99 : i; };
   const tallas = (a.variants || []).slice().sort((x, y) => oi(x.size) - oi(y.size)).map(v => `<span class="fj-t ${v.ending <= 0 ? 'out' : v.ending <= 5 ? 'mid' : 'ok'}"><b>${escapeHtml(v.size)}</b>${Math.max(0, v.ending)}<i>${v.sold ? v.sold + ' vend.' : ''}</i></span>`).join('');
   const que = g === 'producir' || g === 'tallas' || g === 'planear'
-      ? (sug.total ? `Producir <b>${sug.total}</b>: ${sug.por.map(x => `${escapeHtml(x.t)} ${x.c}`).join(' · ')}` : 'Revisar la curva antes de producir')
-    : g === 'empujar' ? `Tiene stock de sobra. Pauta y contenido para moverlo.`
+      ? (a.age < 30 && g === 'producir' ? `<span class="fj-hit">Éxito temprano: lleva ${a.age} días y ya se está agotando.</span> ` : '') + (sug.total ? `Producir <b>${sug.total}</b>: ${sug.por.map(x => `${escapeHtml(x.t)} ${x.c}`).join(' · ')}` : 'Revisar la curva antes de producir')
+    : g === 'nuevos' ? `Lleva ${a.age} ${a.age === 1 ? 'día' : 'días'} y va a ~${Math.max(0, Math.round(rate / 4.3 * 10) / 10)} por semana. Espera a que cumpla 30 días antes de decidir.`
+    : g === 'lentos' ? `Se agotó, pero tardó en venderse (~${Math.round(rate)} al mes en promedio). No vale la pena repetirlo igual.`
+    : g === 'empujar' ? `Lleva más de 30 días y tiene stock de sobra. Pauta y contenido para moverlo.`
     : g === 'liquidar' ? `Lleva ${a.age} días y casi no se vende: descuento, bundle o sacarlo.`
     : g === 'revisar' ? 'Shopify tiene stock negativo: hacer conteo y corregir.'
     : 'Va bien. Nada que hacer por ahora.';
@@ -409,11 +434,11 @@ function faJeanCard({ p, a, g, sug }){
     <div class="fj-top">${im ? `<img src="${escapeHtml(im)}" alt="" loading="lazy">` : '<span class="fj-noimg"></span>'}
       <div class="fj-bd"><i class="rz-badge ${grp.tono === 'bad' ? 'bad' : grp.tono === 'warn' ? 'warn' : grp.tono === 'ok' ? 'hot' : ''}">${grp.t || ''}</i>${a.isNew ? '<i class="rz-badge">Nuevo</i>' : ''}
         <div class="fj-n">${escapeHtml(shortNameFa(p.title))} ${faTrendArrow(a.trend30, a.trend7)}</div>
-        <div class="fj-l">Vende <b>${a.u30}</b> al mes · quedan <b>${Math.max(0, a.stockReal)}</b> · ${fjAlcance(a)}</div></div></div>
+        <div class="fj-l">Vende <b>~${Math.round(rate)}</b> al mes${a.age < 90 && a.age < 999 ? ` · lleva ${a.age} días` : ''} · quedan <b>${Math.max(0, a.stockReal)}</b> · ${fjAlcance({ ...a, u30: rate })}</div></div></div>
     <div class="fj-ts">${tallas}</div>
     ${a.lostUnits > 0 ? `<div class="fj-lost">Se perdieron ~${a.lostUnits} ventas${a.lostMoney ? ` (${fmtMoneyShort(a.lostMoney)})` : ''} por tallas agotadas</div>` : ''}
     <div class="fj-que">${que}</div>
-    ${g !== 'sanos' && g !== 'liquidar' ? renderFaProdAction(p) : ''}
+    ${['producir', 'tallas', 'planear'].includes(g) ? renderFaProdAction(p) : ''}
   </div>`;
 }
 document.addEventListener('click', e => {
