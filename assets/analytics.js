@@ -186,6 +186,7 @@ export async function renderSemaforo(force){
     out.push(`<div class="sm-card"><span class="mn"><span>${mesL}</span></span><span class="gu">Este mes no tiene presupuesto cargado${smCh === 'total' ? '' : ' para ' + chL}.</span></div>`);
   }
   cards.innerHTML = out.join('');
+  smRenderPace(data, today);
 
   // Calendario
   const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
@@ -198,13 +199,48 @@ export async function renderSemaforo(force){
     else if (x.day === today){ cls = 'live today'; txt = v.goal ? smPct(v.sold, v.goal) + '%' : ''; }
     else { const st = smState(v.goal, v.sold); cls = st === 'sin' ? '' : st; txt = v.goal ? smPct(v.sold, v.goal) + '%' : smShort(v.sold); }
     const lab = `${smLong(x.day)}: ${smMill(v.sold)} de ${smMill(v.goal)}${x.event ? ', ' + x.event : ''}`;
-    html += `<button class="dc ${cls}" data-sm-day="${x.day}" aria-label="${escapeHtml(lab)}" title="${escapeHtml(lab)}"><span class="n">${dn}</span><span class="p">${txt}</span>${x.event ? '<span class="e"></span>' : ''}</button>`;
+    const fill = x.day <= today && v.goal ? Math.min(100, Math.round(v.sold / v.goal * 100)) : 0;
+    html += `<button class="dc ${cls}" data-sm-day="${x.day}" aria-label="${escapeHtml(lab)}" title="${escapeHtml(lab)}"><i class="fl" style="height:${fill}%"></i><span class="n">${dn}</span><span class="p">${txt}</span>${x.event ? '<span class="e"></span>' : ''}</button>`;
   });
   cal.innerHTML = html;
   document.querySelectorAll('#smCards [data-sm-day], #smCal [data-sm-day]').forEach(b => b.addEventListener('click', () => smOpenDay(b.getAttribute('data-sm-day'))));
   const mins = data.upd ? Math.round((Date.now() - new Date(data.upd).getTime()) / 60000) : null;
   document.getElementById('smFoot').textContent = smUnit ? `Unidades vendidas contra el presupuesto del día convertido a unidades con el precio neto por unidad de cada canal (jun–sep)${mins != null && isCur ? `, actualizada hace ${mins < 60 ? mins + ' min' : Math.round(mins / 60) + ' h'}` : ''}. Toca un día para ver cada canal.` : `Venta neta sin IVA contra el presupuesto diario${mins != null && isCur ? `, actualizada hace ${mins < 60 ? mins + ' min' : Math.round(mins / 60) + ' h'}` : ''}. Toca un día para ver cada canal.`;
 }
+// "Cómo va el mes": venta acumulada contra el presupuesto acumulado, y una barra por día
+function smRenderPace(data, today){
+  const el = document.getElementById('smPace'); if (!el) return;
+  const days = data.days.slice().sort((a, b) => a.day.localeCompare(b.day));
+  if (!days.length){ el.hidden = true; return; }
+  let cg = 0, cs = 0; const pts = days.map(x => { const v = smVal(x, smCh); cg += v.goal; if (x.day <= today) cs += v.sold; return { day: x.day, g: v.goal, s: v.sold, cg, cs: x.day <= today ? cs : null }; });
+  const goalMonth = cg; if (!goalMonth && !cs){ el.hidden = true; return; }
+  el.hidden = false;
+  const W = 700, H = 210, top = 14, base = 150, bh = 46, n = pts.length, step = W / n;
+  const max = Math.max(goalMonth, cs, 1) * 1.05, y = v => base - v / max * (base - top);
+  const x = i => (i + .5) * step;
+  const goalLine = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.cg).toFixed(1)}`).join(' ');
+  const real = pts.filter(p => p.cs != null);
+  const realLine = real.map((p, i) => `${x(i).toFixed(1)},${y(p.cs).toFixed(1)}`).join(' ');
+  const area = real.length ? `${x(0).toFixed(1)},${base} ${realLine} ${x(real.length - 1).toFixed(1)},${base}` : '';
+  const maxDay = Math.max(1, ...pts.map(p => Math.max(p.g, p.s)));
+  const bars = pts.map((p, i) => { const st = p.day > today ? 'fut' : p.day === today ? 'hoy' : smState(p.g, p.s);
+    const hS = p.day <= today ? Math.max(2, p.s / maxDay * bh) : 0, hG = p.g / maxDay * bh;
+    return `<rect class="g" x="${(x(i) - step * .32).toFixed(1)}" y="${(H - hG).toFixed(1)}" width="${(step * .64).toFixed(1)}" height="${hG.toFixed(1)}" rx="2"/>${hS ? `<rect class="s ${st}" x="${(x(i) - step * .32).toFixed(1)}" y="${(H - hS).toFixed(1)}" width="${(step * .64).toFixed(1)}" height="${hS.toFixed(1)}" rx="2"/>` : ''}`; }).join('');
+  const last = real[real.length - 1], li = real.length - 1;
+  const atToday = last ? pts[li].cg : 0, pct = atToday ? Math.round(last.cs / atToday * 100) : null;
+  el.innerHTML = `<div class="sm-pace-h"><div><div class="rz-k">Cómo va el mes${smCh === 'total' ? '' : ' · ' + (SM_CHN[smCh] || smCh)}</div>
+      <div class="sm-pace-n"><span class="rz-dot">${smMill(cs)}</span><span>de ${smMill(goalMonth)}</span></div></div>
+      ${pct != null ? `<span class="rz-tag ${smState(atToday, last.cs) === 'ok' ? 'ok' : smState(atToday, last.cs) === 'warn' ? 'warn' : 'bad'}">${pct} % de lo que debía llevar</span>` : ''}</div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="sm-pace-svg" role="img" aria-label="Venta acumulada contra presupuesto acumulado">
+      <line x1="0" x2="${W}" y1="${base}" y2="${base}" class="ax"/>
+      ${area ? `<polygon points="${area}" class="ar"/><polyline points="${realLine}" class="rl"/>` : ''}
+      <polyline points="${goalLine}" class="gl"/>
+      ${last ? `<circle cx="${x(li).toFixed(1)}" cy="${y(last.cs).toFixed(1)}" r="5" class="pt"/>` : ''}
+      ${bars}
+    </svg>
+    <div class="sm-pace-leg"><span><i class="l1"></i>Vendido acumulado</span><span><i class="l2"></i>Presupuesto acumulado</span><span><i class="l3"></i>Cada día</span></div>`;
+}
+
 function smOpenDay(iso){
   const x = smData && smData.days.find(d => d.day === iso); if (!x) return;
   const today = smToday(), T = smVal(x, 'total'), live = iso === today, fut = iso > today;
