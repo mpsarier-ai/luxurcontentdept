@@ -1519,3 +1519,10 @@ a.act-card{text-decoration:none}
 .ivr .ck input:checked{background:var(--black);border-color:var(--black)}
 .ivr .ck input:checked::after{content:'';width:6px;height:11px;border:solid var(--cream);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .ivr input[type=number]{min-height:0}
+/* Analytics · Jeans con el sistema Q4 (rail de tarjetas + pills como Semáforo) */
+.fa-rail{margin-bottom:6px}
+.fa-rail .need-m{min-height:150px}
+#prodStatus .sm-seg.fa-filters{display:flex;flex-wrap:nowrap;margin:0 0 12px}
+#prodStatus .sm-seg .fa-chip{border:1px solid var(--line);background:transparent;color:var(--black);box-shadow:none;font-family:'Poppins',sans-serif;font-size:12.5px;font-weight:500;padding:7px 14px;border-radius:999px;white-space:nowrap;flex:none}
+#prodStatus .sm-seg .fa-chip.on{background:var(--black);border-color:var(--black);color:var(--cream);font-weight:600}
+.fa-inv-more{display:block;text-decoration:none;color:var(--grey);margin:14px 0 4px}
