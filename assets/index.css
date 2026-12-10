@@ -1692,3 +1692,29 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
   .pn-two{grid-template-columns:1fr 1fr;gap:16px}
 }
 @media (max-width:699px){.pn-grid .pn-c4,.pn-grid .pn-c3{grid-column:span 1}.pn-grid .rz-dot.huge{font-size:48px}}
+
+/* ═══ Semáforo en bento, como el resumen y los demás paneles ═══ */
+#smCards{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow:visible;margin:4px 0 18px;padding:0}
+#smCards .sm-card{width:auto;align-self:stretch;border-radius:26px;padding:16px 18px;min-height:170px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.04);position:relative;overflow:hidden}
+#smCards .sm-card .mn{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;opacity:.8}
+#smCards .sm-card .gp{font-family:'Doto','Poppins',monospace;font-weight:400;font-size:46px;margin-top:10px}
+#smCards .sm-card.ok{background:radial-gradient(120% 90% at 50% 0%,#f3c98a 0%,#9fd36b 38%,#4caf50 72%,#2f8f46 100%);color:#fff}
+#smCards .sm-card.warn{background:radial-gradient(120% 90% at 50% 0%,#fbe3a6 0%,#f4b860 40%,#e98b3a 78%,#d4702a 100%);color:#fff}
+#smCards .sm-card.bad{background:radial-gradient(120% 90% at 50% 0%,#f8c9cf 0%,#ef8c97 40%,#d65a64 75%,#b8424a 100%);color:#fff}
+#smCards .sm-card.live{background:radial-gradient(120% 120% at 90% 0%,#3a3034 0%,#221d1f 45%,#141414 100%);color:var(--cream)}
+#smCards .sm-card .br{background:rgba(255,255,255,.25)}
+#smCards .sm-card:not(.ok):not(.warn):not(.bad):not(.live) .br{background:rgba(0,0,0,.08)}
+#hubFashionalytics .sm-cal{background:var(--paper);border-radius:26px;padding:16px;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.04)}
+#hubFashionalytics .sm-cal .dc{border-radius:14px}
+#hubFashionalytics .sm-cal .dc .p{font-family:'Doto','Poppins',monospace;font-weight:500;font-size:14px}
+#hubFashionalytics .sm-leg{justify-content:center}
+@media (min-width:700px){
+  #smCards{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  #hubFashionalytics .sm-cal{gap:8px;padding:18px 20px}
+  #hubFashionalytics .sm-cal .dc{aspect-ratio:1/.62}
+  #hubFashionalytics .sm-cal .dc .p{font-size:17px}
+}
+@media (max-width:699px){#smCards .sm-card .gp{font-size:38px}#smCards .sm-card{min-height:150px}}
+#hubFashionalytics .sm-cal{max-width:none!important;width:100%}
+#hubFashionalytics .sm-cal .dc:not(.ok):not(.warn):not(.bad):not(.live):not(.fut):not(.gap){background:var(--cream)}
+@media (max-width:699px){#smCards .sm-card .gp{font-size:30px}#smCards .sm-card .mn{flex-wrap:wrap;gap:4px}}
