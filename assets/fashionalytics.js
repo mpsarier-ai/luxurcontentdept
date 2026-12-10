@@ -3,7 +3,7 @@
 // de 4 semanas (faAnalyze), categorías r1/r2/r3/sold/broken/push/sano/sobre/liquidar, la lista con
 // filtros y la insignia 'Restock/Lote activo' que cruza con app.pipeline y app.batches. Carga el
 // catálogo (app.catalog) y avisa con onCatalogLoaded. Los botones Restock/Lote los atiende Producción.
-import { app, supabase, escapeHtml, shortNameFa, fmtMoneyShort, sizeOrderIndex, SUPABASE_URL, SUPABASE_ANON_KEY } from './core.js';
+import { app, supabase, escapeHtml, shortNameFa, fmtMoneyShort, sizeOrderIndex, findCatalogPhoto, SUPABASE_URL, SUPABASE_ANON_KEY } from './core.js';
 
 export async function loadProductStatus(){
   const { data } = await supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle();
@@ -318,46 +318,43 @@ function _renderProductStatusInner(){
   const sizesEnCero = analyzed.reduce((s, x) => s + x.a.variants.filter(v => v.ending <= 0).length, 0);
   if (meta) meta.textContent = `${analyzed.length} referencias${hasNative ? '' : ' · aprox. por órdenes'}`;
 
-  // Filtros (solo categorías con productos)
-  const filterChips = [
-    { key: 'all', label: 'Todos', count: analyzed.length },
-    ...FA_CAT_ORDER.map(k => ({ key: k, label: FA_CAT_LABEL[k], count: counts[k] }))
-  ].filter(c => c.key === 'all' || c.count > 0);
+  // ═══ Panel útil: qué hacer con cada jean ═══
+  // Grupos de decisión (sobre las categorías de faAnalyze ya refinadas)
+  const grupoDe = a => (a.cat === 'r1' || a.cat === 'sold') ? 'producir'
+    : a.cat === 'r3' || (a.lostUnits > 0 && a.cat !== 'liquidar') ? 'tallas'
+    : a.cat === 'r2' ? 'planear' : (a.cat === 'push' || a.cat === 'sobre') ? 'empujar'
+    : a.cat === 'liquidar' ? 'liquidar' : a.cat === 'broken' ? 'revisar' : 'sanos';
+  analyzed.forEach(x => { x.g = grupoDe(x.a); x.sug = faSugerido(x.a); });
+  const G = FA_GRUPOS.map(g => ({ ...g, items: analyzed.filter(x => x.g === g.k).sort((a, b) => (b.a.lostUnits - a.a.lostUnits) || (b.a.u30 - a.a.u30)) })).filter(g => g.items.length);
+  if (faGrupo !== 'todos' && !G.some(g => g.k === faGrupo)) faGrupo = 'todos';
+  const n = k => (G.find(g => g.k === k)?.items.length || 0);
+  const lista = faGrupo === 'todos' ? G.flatMap(g => g.items) : (G.find(g => g.k === faGrupo)?.items || []);
+  const sugTotal = analyzed.filter(x => x.g === 'producir' || x.g === 'tallas').reduce((t, x) => t + x.sug.total, 0);
 
-  // Si el filtro activo quedó vacío, vuelvo a 'all'
-  if (faActiveFilter !== 'all' && (counts[faActiveFilter] || 0) === 0) faActiveFilter = 'all';
+  const frase = [`Tienes <b>${stockUnits.toLocaleString('es-CO')}</b> jeans en stock y se vendieron <b>${sold30.toLocaleString('es-CO')}</b> en 30 días.`];
+  if (n('producir')) frase.push(`<em>${n('producir')} ${n('producir') === 1 ? 'hay que producirlo' : 'hay que producirlos'} ya</em>.`);
+  if (lostUnitsTotal) frase.push(`Las tallas agotadas costaron <b>${lostUnitsTotal}</b> ventas (${fmtMoneyShort(lostMoneyTotal)}).`);
+  if (n('empujar')) frase.push(`${n('empujar')} ${n('empujar') === 1 ? 'necesita' : 'necesitan'} pauta para moverse.`);
+  if (!n('producir') && !lostUnitsTotal && !n('empujar')) frase.push('Todo va bien, nada urgente.');
 
-  // Cards filtradas + orden interno
-  const filtered = analyzed.filter(x => faActiveFilter === 'all' || x.a.cat === faActiveFilter);
-  filtered.sort((a,b) => {
-    // por venta perdida primero, luego por urgencia (menor cobertura)
-    if (b.a.lostUnits !== a.a.lostUnits) return b.a.lostUnits - a.a.lostUnits;
-    if (a.a.cat !== b.a.cat) return FA_CAT_ORDER.indexOf(a.a.cat) - FA_CAT_ORDER.indexOf(b.a.cat);
-    return a.a.cob - b.a.cob;
-  });
+  const thumbs = items => `<span class="fj-th">${items.slice(0, 4).map(x => { const im = x.p.image || findCatalogPhoto(x.p.title, x.p.gid); return im ? `<img src="${escapeHtml(im)}" alt="" loading="lazy">` : '<i></i>'; }).join('')}${items.length > 4 ? `<b>+${items.length - 4}</b>` : ''}</span>`;
 
   el.innerHTML = `
-    <div class="pn-grid fa-bento">
-      <div class="rz-card pn-hero dark"><div class="rz-k">Jeans en stock</div>
-        <span class="rz-dot huge">${stockUnits.toLocaleString('es-CO')}</span>
-        <div class="rz-sub">unidades en Shopify, todas las tiendas</div>
-        <div class="rz-prog"><i style="width:${analyzed.length ? Math.round(refsConStock / analyzed.length * 100) : 0}%"></i></div>
-        <div class="rz-mini"><span><b>${refsConStock} de ${analyzed.length}</b> referencias con stock</span><span><b>${sizesEnCero}</b> ${sizesEnCero === 1 ? 'talla' : 'tallas'} en cero</span></div></div>
-      <div class="rz-card rz-grad ok pn-c4"><div class="rz-k">Vendido 30 días</div>
-        <span class="rz-dot huge">${sold30.toLocaleString('es-CO')}</span><div class="rz-sub">unidades de jeans activos</div></div>
-      <div class="rz-card pn-c3 ${lostUnitsTotal ? 'pn-alert' : ''}"><div class="rz-k">Venta perdida 30 días</div>
-        <span class="rz-dot big">${lostUnitsTotal}</span><div class="rz-sub">${lostUnitsTotal ? fmtMoneyShort(lostMoneyTotal) + ' por tallas agotadas' : 'sin quiebres de talla'}</div></div>
-      <div class="rz-card rz-go pn-c3" data-fa-filter="r1"><div class="rz-k">Restock urgente</div>
-        <span class="rz-dot big">${counts.r1}</span><div class="rz-sub">sell-through ≥ 80 %, agotándose</div></div>
-      <div class="rz-card rz-go pn-c3" data-fa-filter="push"><div class="rz-k">Marketing push</div>
-        <span class="rz-dot big">${counts.push}</span><div class="rz-sub">necesitan pauta y contenido</div></div>
+    <div class="rz-card fj-hero"><div class="rz-k">Jeans · qué hacer hoy</div><p class="fj-say">${frase.join(' ')}</p>
+      ${sugTotal ? `<div class="rz-mini"><span>Sugerido para producir: <b>${sugTotal} unidades</b> en ${n('producir') + n('tallas')} referencias</span><span>Cada sugerido cubre 8 semanas de venta por talla (4 de producción y 4 en tienda), menos lo que ya hay</span></div>` : ''}</div>
+
+    <div class="fj-grupos">
+      <button class="rz-card fj-g ${faGrupo === 'todos' ? 'on' : ''}" data-fa-grp="todos"><span class="rz-k">Todos</span><span class="rz-dot">${analyzed.length}</span><span class="fj-gs">jeans activos</span></button>
+      ${G.map(g => `<button class="rz-card fj-g ${g.tono} ${faGrupo === g.k ? 'on' : ''}" data-fa-grp="${g.k}"><span class="rz-k">${g.t}</span><span class="rz-dot">${g.items.length}</span><span class="fj-gs">${g.s}</span>${thumbs(g.items)}</button>`).join('')}
     </div>
 
+    <div class="fj-list">${lista.length ? lista.map(x => faJeanCard(x)).join('') : '<div class="fa-empty">Nada en este grupo</div>'}</div>
+
+    <div class="eyebrow fj-ref"><span>Referencia</span></div>
     <div class="pn-two">
     ${faTopHtml(topRolling, maxTop)}
-
     ${sizeMixTotal > 0 ? `<div class="fa-mix rz-card">
-      <div class="fa-top-head"><span>Mix de tallas · 30d</span><span class="fa-top-sub">% de ventas totales</span></div>
+      <div class="fa-top-head"><span>Mix de tallas · 30 días</span><span class="fa-top-sub">% de lo vendido</span></div>
       <div class="fa-mix-bars">
         ${Object.keys(sizeMixPct).sort((a,b) => sizeOrderIndex(a) - sizeOrderIndex(b)).map(s => `
           <div class="fa-mix-bar">
@@ -367,67 +364,69 @@ function _renderProductStatusInner(){
           </div>
         `).join('')}
       </div>
-      <div class="fa-mix-note">Para un restock de N unidades, esta es tu curva real (no pareja).</div>
+      <div class="fa-mix-note">Así se reparte lo que se vende: úsalo como curva para un lote nuevo.</div>
     </div>` : ''}
     </div>
-
-    <div class="eyebrow"><span>Por producto</span></div>
-    <div class="sm-seg fa-filters mk-tabs">
-      ${filterChips.map(c => `<button class="fa-chip${c.key === faActiveFilter ? ' active on' : ''}" data-fa-filter="${c.key}">${c.label} (${c.count})</button>`).join('')}
-    </div>
-
-    <div class="fa-grid">
-      ${filtered.length === 0 ? `<div class="fa-empty">No hay productos en "${FA_CAT_LABEL[faActiveFilter] || 'esta categoría'}"</div>` : filtered.map(({p,a}) => {
-        const stockClass = a.stockReal < 0 ? 'neg' : (a.stockReal === 0 ? 'zero' : '');
-        const cobShow = a.cob >= 99 ? '—' : (a.cob < 0.1 ? '<0.1m' : a.cob.toFixed(1) + 'm');
-        const stShow = a.st === null ? '—' : `${a.st}%`;
-        const newBadge = a.isNew ? `<span class="fa-new-badge" title="lanzado hace ${a.age} días">NUEVO ${a.age}d</span>` : '';
-        const sizesHtml = a.variants.length ? `
-          <div class="fa-sizes">
-            ${a.variants.map(v => `
-              <div class="fa-size-row ${v.broken ? 'broken' : (v.ending === 0 ? 'zero' : '')}" title="vendido 30d / stock actual">
-                <span class="fa-size-name">${escapeHtml(v.size)}</span>
-                <span class="fa-size-stock">${v.ending}</span>
-                <span class="fa-size-bar"><span style="width:${Math.min(100, v.stV)}%"></span></span>
-                <span class="fa-size-pct">${v.stV}%</span>
-              </div>
-            `).join('')}
-          </div>` : '';
-        const lostHtml = a.lostUnits > 0 ? `
-          <div class="fa-lost"><b>−${a.lostUnits}u</b> venta perdida${a.lostMoney ? ' · ' + fmtMoneyShort(a.lostMoney) : ''}</div>` : '';
-        return `<div class="fa-card ${a.cat}">
-          <div class="fa-card-head">
-            <span class="fa-cat">${FA_CAT_LABEL[a.cat]}</span>
-            ${newBadge}
-          </div>
-          <div class="fa-title">${escapeHtml(shortNameFa(p.title))} ${faTrendArrow(a.trend30, a.trend7)}</div>
-          <div class="fa-metrics">
-            <div class="fa-metric"><div class="fa-metric-label">Roll 30d</div><div class="fa-metric-val">${a.u30}</div></div>
-            <div class="fa-metric"><div class="fa-metric-label">Stock</div><div class="fa-metric-val ${stockClass}">${a.stockReal}</div></div>
-            <div class="fa-metric"><div class="fa-metric-label">Cob.</div><div class="fa-metric-val">${cobShow}</div></div>
-          </div>
-          <div class="fa-st-row"><span>sell-through 30d</span><span class="fa-st-pct">${stShow}</span></div>
-          <div class="fa-st-bar"><span style="width:${Math.min(100, a.st || 0)}%"></span></div>
-          ${lostHtml}
-          ${sizesHtml}
-          <div class="fa-reason">${escapeHtml(a.reason)}</div>
-          ${renderFaProdAction(p)}
-        </div>`;
-      }).join('')}
-    </div>
-
-    ${!hasNative ? `<div style="font-family:'Poppins',sans-serif;font-weight:600;font-size:9.5px;color:var(--grey);letter-spacing:.04em;margin-top:18px;text-align:center;line-height:1.6">
-      * Aproximado: usando órdenes como proxy de unidades.<br>
-      Redeploya refresh-shopify para usar ShopifyQL nativo (requiere Shopify Plus).
-    </div>` : ''}
+    ${!hasNative ? `<div class="rail-hint">Ventas aproximadas por órdenes (Shopify no entregó las nativas en el último refresco).</div>` : ''}
   `;
 }
+
+// ── Grupos, sugerido por talla y tarjeta de cada jean ──
+let faGrupo = 'todos';
+const FA_GRUPOS = [
+  { k: 'producir', t: 'Producir ya', s: 'se agotan y venden bien', tono: 'bad' },
+  { k: 'tallas', t: 'Tallas agotadas', s: 'pierden ventas por talla', tono: 'warn' },
+  { k: 'planear', t: 'Planear restock', s: 'van rápido, aún hay', tono: 'warn' },
+  { k: 'empujar', t: 'Empujar con pauta', s: 'hay stock, venden poco', tono: 'rosa' },
+  { k: 'liquidar', t: 'Liquidar', s: 'viejos y casi sin venta', tono: '' },
+  { k: 'revisar', t: 'Revisar inventario', s: 'stock negativo en Shopify', tono: '' },
+  { k: 'sanos', t: 'Van bien', s: 'nada que hacer', tono: 'ok' },
+];
+// Cubrir 8 semanas de venta (4 de producción + 4 en tienda) con lo que vende cada talla
+function faSugerido(a){
+  const ORD = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'], oi = t => { const i = ORD.indexOf(String(t).toUpperCase()); return i < 0 ? 99 : i; };
+  const por = (a.variants || []).slice().sort((x, y) => oi(x.size) - oi(y.size)).map(v => ({ t: v.size, c: Math.max(0, Math.ceil((v.sold || 0) * 2) - Math.max(0, v.ending || 0)) })).filter(x => x.c > 0);
+  return { por, total: por.reduce((s, x) => s + x.c, 0) };
+}
+const fjAlcance = a => {
+  if (!a.u30) return a.stockReal > 0 ? 'sin ventas en 30 días' : '';
+  if ((a.stockReal || 0) <= 0) return 'agotado';
+  const sem = a.stockReal / a.u30 * 4.3;
+  return sem < 1 ? 'alcanza para días' : sem > 26 ? 'alcanza para más de 6 meses' : `alcanza para ${Math.round(sem)} ${Math.round(sem) === 1 ? 'semana' : 'semanas'}`;
+};
+function faJeanCard({ p, a, g, sug }){
+  const im = p.image || findCatalogPhoto(p.title, p.gid);
+  const grp = FA_GRUPOS.find(x => x.k === g) || {};
+  const ORD = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'], oi = t => { const i = ORD.indexOf(String(t).toUpperCase()); return i < 0 ? 99 : i; };
+  const tallas = (a.variants || []).slice().sort((x, y) => oi(x.size) - oi(y.size)).map(v => `<span class="fj-t ${v.ending <= 0 ? 'out' : v.ending <= 5 ? 'mid' : 'ok'}"><b>${escapeHtml(v.size)}</b>${Math.max(0, v.ending)}<i>${v.sold ? v.sold + ' vend.' : ''}</i></span>`).join('');
+  const que = g === 'producir' || g === 'tallas' || g === 'planear'
+      ? (sug.total ? `Producir <b>${sug.total}</b>: ${sug.por.map(x => `${escapeHtml(x.t)} ${x.c}`).join(' · ')}` : 'Revisar la curva antes de producir')
+    : g === 'empujar' ? `Tiene stock de sobra. Pauta y contenido para moverlo.`
+    : g === 'liquidar' ? `Lleva ${a.age} días y casi no se vende: descuento, bundle o sacarlo.`
+    : g === 'revisar' ? 'Shopify tiene stock negativo: hacer conteo y corregir.'
+    : 'Va bien. Nada que hacer por ahora.';
+  return `<div class="rz-card fj-card">
+    <div class="fj-top">${im ? `<img src="${escapeHtml(im)}" alt="" loading="lazy">` : '<span class="fj-noimg"></span>'}
+      <div class="fj-bd"><i class="rz-badge ${grp.tono === 'bad' ? 'bad' : grp.tono === 'warn' ? 'warn' : grp.tono === 'ok' ? 'hot' : ''}">${grp.t || ''}</i>${a.isNew ? '<i class="rz-badge">Nuevo</i>' : ''}
+        <div class="fj-n">${escapeHtml(shortNameFa(p.title))} ${faTrendArrow(a.trend30, a.trend7)}</div>
+        <div class="fj-l">Vende <b>${a.u30}</b> al mes · quedan <b>${Math.max(0, a.stockReal)}</b> · ${fjAlcance(a)}</div></div></div>
+    <div class="fj-ts">${tallas}</div>
+    ${a.lostUnits > 0 ? `<div class="fj-lost">Se perdieron ~${a.lostUnits} ventas${a.lostMoney ? ` (${fmtMoneyShort(a.lostMoney)})` : ''} por tallas agotadas</div>` : ''}
+    <div class="fj-que">${que}</div>
+    ${g !== 'sanos' && g !== 'liquidar' ? renderFaProdAction(p) : ''}
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fa-grp]'); if (!b) return;
+  faGrupo = b.getAttribute('data-fa-grp'); renderProductStatus();
+  document.querySelector('.fj-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 
 // ═══ Top jeans por fechas, como los reportes de Shopify ═══
 // "30 días" sale del catálogo (ya cargado); los demás periodos se piden a inv-shopify (action top,
 // ShopifyQL sobre ventas netas) y se guardan mientras la app esté abierta.
-export const FA_TOP_OPTS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['d7', '7 días'], ['d30', '30 días'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['custom', 'Elegir fechas']];
+export const FA_TOP_OPTS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Semana a la fecha'], ['d7', '7 días'], ['d30', '30 días'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['custom', 'Elegir fechas']];
 const faTop = { key: 'd30', desde: null, hasta: null, loading: false, err: null };
 const bogISO = (off = 0) => new Date(Date.now() - 5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
 export function faTopRange(k, custom = faTop){
@@ -435,6 +434,7 @@ export function faTopRange(k, custom = faTop){
   const prevEnd = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
   if (k === 'hoy') return [t, t];
   if (k === 'ayer') return [bogISO(-1), bogISO(-1)];
+  if (k === 'semana'){ const dow = (new Date(t + 'T12:00:00Z').getUTCDay() + 6) % 7; return [bogISO(-dow), t]; }
   if (k === 'd7') return [bogISO(-6), t];
   if (k === 'mes') return [m0, t];
   if (k === 'mesp') return [prevEnd.slice(0, 8) + '01', prevEnd];
