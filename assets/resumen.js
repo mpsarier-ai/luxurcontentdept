@@ -7,6 +7,7 @@
 import { app, supabase, escapeHtml, shortNameFa, findCatalogPhoto } from './core.js';
 import { smLoad } from './analytics.js';
 import { onCatalogLoaded } from './fashionalytics.js';
+import { storeReady, visitasDelDia } from './tienda-stats.js';
 
 const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DOW = ['dom','lun','mar','mié','jue','vie','sáb'];
@@ -32,6 +33,8 @@ export async function renderResumen(force){
   ]);
   data = d; store = st;
   paint();
+  // El conteo en vivo de la tienda (contador + taps) llega con las estadísticas de la tienda
+  storeReady.then(() => { const v = visitasDelDia(t); if (v != null && store){ store.visitas = v; paint(); } });
 }
 onCatalogLoaded(() => { if (data) paint(); });
 

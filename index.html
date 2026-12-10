@@ -251,18 +251,15 @@
       <label>Desde<input type="date" id="stFrom"></label>
       <label>Hasta<input type="date" id="stTo"></label>
     </div>
-    <div class="prod-kpis st-kpis" id="stKpis">
-      <div class="prod-kpi"><div class="pk-label">Personas que entraron</div>
-        <div class="pk-num"><span id="stVisitas">—</span></div>
-        <div class="pk-cost"><span class="pk-cost-line" id="stVisitasSub"></span></div></div>
-      <div class="prod-kpi"><div class="pk-label">Ventas POS</div>
-        <div class="pk-num"><span id="stVentas">—</span></div>
-        <div class="pk-cost"><span class="pk-cost-line" id="stVentasSub"></span></div></div>
-      <div class="prod-kpi"><div class="pk-label">Conversión</div>
-        <div class="pk-num"><span id="stConv">—</span><span class="pk-unit">%</span></div>
-        <div class="pk-cost"><span class="pk-cost-line" id="stConvSub"></span></div></div>
+    <div class="pn-grid" id="stKpis">
+      <div class="rz-card pn-hero rosa"><div class="rz-k">Personas que entraron</div>
+        <span class="rz-dot huge" id="stVisitas">—</span><div class="rz-sub" id="stVisitasSub"></div></div>
+      <div class="rz-card pn-c4"><div class="rz-k">Ventas POS</div>
+        <span class="rz-dot big" id="stVentas">—</span><div class="rz-sub" id="stVentasSub"></div></div>
+      <div class="rz-card rz-grad ok pn-c3"><div class="rz-k">Conversión</div>
+        <span class="rz-dot huge"><span id="stConv">—</span><small>%</small></span><div class="rz-sub" id="stConvSub"></div></div>
     </div>
-    <div class="st-chart-card">
+    <div class="st-chart-card rz-card">
       <div class="st-chart-hd">
         <span class="st-chart-t">Tráfico vs ventas por día</span>
         <span class="st-legend"><i class="sw" style="background:#c25a72"></i>Personas<i class="sw" style="background:#2a78d6"></i>Ventas POS</span>
@@ -274,28 +271,24 @@
 
     </div>
     <div data-panel="an:online" hidden>
-    <h2 class="section-title"><span>Tienda online</span><span class="meta">canal Online Store, mismas vistas</span></h2>
-    <div class="prod-kpis st-kpis on4" id="onKpis">
-      <div class="prod-kpi"><div class="pk-label">Ventas online</div>
-        <div class="pk-num"><span id="onOrdenes">—</span></div>
-        <div class="pk-cost"><span class="pk-cost-line" id="onOrdenesSub"></span></div></div>
-      <div class="prod-kpi"><div class="pk-label">Ingresos</div>
-        <div class="pk-num"><span id="onGross">—</span></div>
-        <div class="pk-cost"><span class="pk-cost-line" id="onGrossSub"></span></div></div>
-      <div class="prod-kpi"><div class="pk-label">Conversión web</div>
-        <div class="pk-num"><span id="onConv">—</span><span class="pk-unit">%</span></div>
-        <div class="pk-cost"><span class="pk-cost-line" id="onConvSub"></span></div></div>
-      <div class="prod-kpi"><div class="pk-label">Ticket promedio</div>
-        <div class="pk-num"><span id="onTicket">—</span></div>
-        <div class="pk-cost"><span class="pk-cost-line" id="onTicketSub"></span></div></div>
+    <p class="pn-intro">Canal Online Store, últimos 30 días contra los 30 anteriores</p>
+    <div class="pn-grid" id="onKpis">
+      <div class="rz-card rz-grad proj pn-hero"><div class="rz-k">Ventas online</div>
+        <span class="rz-dot huge" id="onOrdenes">—</span><div class="rz-sub" id="onOrdenesSub"></div></div>
+      <div class="rz-card pn-c4"><div class="rz-k">Ingresos</div>
+        <span class="rz-dot big" id="onGross">—</span><div class="rz-sub" id="onGrossSub"></div></div>
+      <div class="rz-card rz-grad ok pn-c3"><div class="rz-k">Conversión web</div>
+        <span class="rz-dot huge"><span id="onConv">—</span><small>%</small></span><div class="rz-sub" id="onConvSub"></div></div>
+      <div class="rz-card pn-c4"><div class="rz-k">Ticket promedio</div>
+        <span class="rz-dot big" id="onTicket">—</span><div class="rz-sub" id="onTicketSub"></div></div>
     </div>
 
     </div>
     <div data-panel="an:demanda" hidden>
-    <h2 class="section-title"><span>Demanda</span><span class="meta" id="avisameMeta">—</span></h2>
-    <p class="av-intro">Toda la demanda, en sus etapas: cuántas <b>llegaron</b> a la página del producto, cuántas lo <b>pusieron en el carrito</b>, cuántas <b>compraron</b>, cuántas <b>pidieron aviso</b> por una talla que no había y cuánto se <b>perdió</b> por agotado. Solo las de los últimos 30 días.</p>
-    <div class="dm-funnel" id="dmFunnel"></div>
-    <div class="dm-tabs" id="dmTabs">
+    <p class="pn-intro"><span id="avisameMeta">—</span></p>
+    <p class="av-intro pn-explica">Toda la demanda, en sus etapas: cuántas <b>llegaron</b> a la página del producto, cuántas lo <b>pusieron en el carrito</b>, cuántas <b>compraron</b>, cuántas <b>pidieron aviso</b> por una talla que no había y cuánto se <b>perdió</b> por agotado. Solo las de los últimos 30 días.</p>
+    <div class="dm-funnel pn-funnel" id="dmFunnel"></div>
+    <div class="dm-tabs mk-tabs" id="dmTabs">
       <button class="mk-tab active" data-dm="sin-stock">Demanda sin stock</button>
       <button class="mk-tab" data-dm="intencion">Más vistos</button>
       <button class="mk-tab" data-dm="carrito">Carrito sin compra</button>

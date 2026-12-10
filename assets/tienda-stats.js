@@ -2,7 +2,9 @@
 // Pestaña Tienda de Analytics: personas que entraron (contador de la tienda, store_daily y
 // store_events), ventas POS por día (pos_daily), online para comparar, y conversión.
 // Estado propio: stDaily, stPos, stOnline, stMode, stCustom, stHourly.
-import { supabase, rtFmtD, fmtCOP } from './core.js';
+import { supabase, rtFmtD } from './core.js';
+// Pesos compactos como en el resumen: $657K, $1,2M
+const fmtCOP = v => { const a = Math.abs(v || 0); return a >= 1e6 ? '$' + (a / 1e6).toFixed(1).replace('.', ',') + 'M' : '$' + Math.round(a / 1e3) + 'K'; };
 
 // ═══ TIENDA FÍSICA · visitas + ventas POS + conversión ═══
 let stDaily = {};     // day → personas que entraron (total del día)
@@ -31,7 +33,14 @@ function bogotaISO(shift){
   return d.toISOString().slice(0,10);
 }
 
+// Visitas por día ya resueltas (clics del contador + taps, y el total escrito a mano manda).
+// El resumen de Analytics usa esto para "Tienda hoy" en vez de contar por su cuenta.
+let _storeReady; export const storeReady = new Promise(r => { _storeReady = r; });
+export const visitasDelDia = day => (stDaily && stDaily[day] != null ? stDaily[day] : null);
 export async function loadStoreStats(){
+  try { return await _loadStoreStats(); } finally { _storeReady(); }
+}
+async function _loadStoreStats(){
   const kpis = document.getElementById('stKpis');
   if (!kpis) return;
   const from = bogotaISO(-59);

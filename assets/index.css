@@ -1652,3 +1652,43 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 #hubFashionalytics.an-detail .dm-funnel>*{border-radius:22px}
 .sub-tabs[hidden]{display:none!important}
 @media (max-width:699px){#hubFashionalytics.an-detail .pk-num{font-size:30px!important}.rz-back h2{font-size:24px}}
+
+/* ═══ Paneles de detalle de Analytics en bento (Tienda, Online, Demanda, Jeans) ═══ */
+.pn-intro{font-size:12.5px;color:var(--grey);margin:-6px 2px 14px}
+.pn-explica{background:var(--paper);border-radius:22px;padding:14px 16px;font-size:12.5px;line-height:1.5;margin:0 0 12px}
+.pn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.pn-grid[hidden]{display:none}
+.pn-grid .rz-card{min-height:150px;display:flex;flex-direction:column}
+.pn-hero{grid-column:1/-1;min-height:190px!important}
+.pn-hero.rosa{background:radial-gradient(120% 120% at 85% 10%,#fff7f8 0%,#f9b6c6 35%,#ef6f93 70%,#e8507c 100%);color:#fff}
+.pn-hero.dark{background:radial-gradient(120% 120% at 90% 0%,#3a3034 0%,#221d1f 45%,#141414 100%);color:var(--cream)}
+.pn-hero.rosa .rz-k,.pn-hero.rosa .rz-sub,.pn-hero.dark .rz-k,.pn-hero.dark .rz-sub,.pn-hero.dark .rz-mini{color:rgba(255,255,255,.85)}
+.pn-hero.dark .rz-mini b{color:#fff}.pn-hero.dark .rz-prog{background:rgba(255,255,255,.15)}.pn-hero.dark .rz-prog i{background:var(--rosa)}
+.pn-hero .rz-dot.huge,.pn-grid .rz-grad .rz-dot.huge{color:#fff}
+.pn-grid .rz-card:not(.rz-grad):not(.pn-hero) .rz-dot.huge{color:var(--black)}
+.rz-dot small{font-size:.4em;margin-left:4px;opacity:.85}
+.pn-grid .rz-grad{min-height:150px}
+.pn-alert{background:linear-gradient(160deg,var(--paper) 0%,#f8dedd 100%)}
+.pn-two{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px}
+.pn-two>.rz-card{margin:0!important}
+#hubFashionalytics .st-chart-card.rz-card{padding:18px 18px 12px}
+/* embudo de demanda como tarjetas */
+.pn-funnel{gap:12px!important}
+.pn-funnel .dm-step{background:var(--paper);border-radius:22px;padding:14px 16px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.04);position:relative;overflow:hidden;border:none}
+.pn-funnel .dm-step .l{font-family:'Poppins',sans-serif;font-size:12px;font-weight:500;color:var(--grey);text-transform:none;letter-spacing:0}
+.pn-funnel .dm-step .v{font-family:'Doto','Poppins',monospace;font-weight:400;font-size:38px;line-height:1.1;margin:8px 0 4px;color:var(--black)}
+.pn-funnel .dm-step .r{font-size:11.5px;color:var(--grey)}
+.pn-funnel .dm-step .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--rosa);border-radius:0 4px 4px 0}
+.pn-funnel .dm-step:first-child{background:radial-gradient(120% 120% at 85% 10%,#fff7f8 0%,#f9b6c6 40%,#ef6f93 100%)}
+.pn-funnel .dm-step:first-child .l,.pn-funnel .dm-step:first-child .r,.pn-funnel .dm-step:first-child .v{color:#fff}
+#hubFashionalytics.an-detail .av-card{border-radius:22px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.04);border:none}
+#hubFashionalytics.an-detail .fa-card{border:none;border-top:none}
+@media (min-width:700px){
+  .pn-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+  .pn-hero{grid-column:span 5}.pn-c4{grid-column:span 4}.pn-c3{grid-column:span 3}
+  #onKpis .pn-hero{grid-column:span 4}#onKpis .pn-c4{grid-column:span 3}#onKpis .pn-c3{grid-column:span 2}
+  .fa-bento .pn-hero{grid-column:span 4;grid-row:span 2}.fa-bento .pn-c4{grid-column:span 4}.fa-bento .pn-c3{grid-column:span 4}
+  .fa-bento .pn-c3:last-child{grid-column:span 4}
+  .pn-two{grid-template-columns:1fr 1fr;gap:16px}
+}
+@media (max-width:699px){.pn-grid .pn-c4,.pn-grid .pn-c3{grid-column:span 1}.pn-grid .rz-dot.huge{font-size:48px}}

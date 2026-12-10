@@ -337,27 +337,24 @@ function _renderProductStatusInner(){
   });
 
   el.innerHTML = `
-    <div class="rail fa-rail">
-      <div class="need-m later" style="cursor:default"><span class="mn">Jeans en stock</span>
-        <span class="gp">${stockUnits.toLocaleString('es-CO')}</span>
-        <span class="gu">unidades en Shopify, todas las tiendas</span>
-        <span class="cv"><span><b>${refsConStock} de ${analyzed.length}</b>referencias con stock</span></span>
-        ${sizesEnCero ? `<span class="gu" style="margin-top:4px">${sizesEnCero} ${sizesEnCero === 1 ? 'talla en cero' : 'tallas en cero'}</span>` : ''}</div>
-      <div class="need-m ok" style="cursor:default"><span class="mn">Vendido 30 días</span>
-        <span class="gp">${sold30.toLocaleString('es-CO')}</span>
-        <span class="gu">unidades de jeans activos</span></div>
-      <div class="need-m ${lostUnitsTotal ? 'bad' : ''}" style="cursor:default"><span class="mn">Venta perdida 30 días</span>
-        <span class="gp">${lostUnitsTotal}</span>
-        <span class="gu">${lostUnitsTotal ? fmtMoneyShort(lostMoneyTotal) + ' por tallas agotadas' : 'sin quiebres de talla'}</span></div>
-      <div class="need-m ${counts.r1 ? 'warn' : ''}" data-fa-filter="r1"><span class="mn">Restock urgente</span>
-        <span class="gp">${counts.r1}</span>
-        <span class="gu">sell-through ≥ 80 %, agotándose</span></div>
-      <div class="need-m" data-fa-filter="push"><span class="mn">Marketing push</span>
-        <span class="gp">${counts.push}</span>
-        <span class="gu">necesitan pauta y contenido</span></div>
+    <div class="pn-grid fa-bento">
+      <div class="rz-card pn-hero dark"><div class="rz-k">Jeans en stock</div>
+        <span class="rz-dot huge">${stockUnits.toLocaleString('es-CO')}</span>
+        <div class="rz-sub">unidades en Shopify, todas las tiendas</div>
+        <div class="rz-prog"><i style="width:${analyzed.length ? Math.round(refsConStock / analyzed.length * 100) : 0}%"></i></div>
+        <div class="rz-mini"><span><b>${refsConStock} de ${analyzed.length}</b> referencias con stock</span><span><b>${sizesEnCero}</b> ${sizesEnCero === 1 ? 'talla' : 'tallas'} en cero</span></div></div>
+      <div class="rz-card rz-grad ok pn-c4"><div class="rz-k">Vendido 30 días</div>
+        <span class="rz-dot huge">${sold30.toLocaleString('es-CO')}</span><div class="rz-sub">unidades de jeans activos</div></div>
+      <div class="rz-card pn-c3 ${lostUnitsTotal ? 'pn-alert' : ''}"><div class="rz-k">Venta perdida 30 días</div>
+        <span class="rz-dot big">${lostUnitsTotal}</span><div class="rz-sub">${lostUnitsTotal ? fmtMoneyShort(lostMoneyTotal) + ' por tallas agotadas' : 'sin quiebres de talla'}</div></div>
+      <div class="rz-card rz-go pn-c3" data-fa-filter="r1"><div class="rz-k">Restock urgente</div>
+        <span class="rz-dot big">${counts.r1}</span><div class="rz-sub">sell-through ≥ 80 %, agotándose</div></div>
+      <div class="rz-card rz-go pn-c3" data-fa-filter="push"><div class="rz-k">Marketing push</div>
+        <span class="rz-dot big">${counts.push}</span><div class="rz-sub">necesitan pauta y contenido</div></div>
     </div>
 
-    ${topRolling.length ? `<div class="fa-top">
+    <div class="pn-two">
+    ${topRolling.length ? `<div class="fa-top rz-card">
       <div class="fa-top-head"><span>Top Rolling 30d</span><span class="fa-top-sub">unidades · 30 días</span></div>
       ${topRolling.map(x => `
         <div class="fa-bar-row">
@@ -368,7 +365,7 @@ function _renderProductStatusInner(){
       `).join('')}
     </div>` : ''}
 
-    ${sizeMixTotal > 0 ? `<div class="fa-mix">
+    ${sizeMixTotal > 0 ? `<div class="fa-mix rz-card">
       <div class="fa-top-head"><span>Mix de tallas · 30d</span><span class="fa-top-sub">% de ventas totales</span></div>
       <div class="fa-mix-bars">
         ${Object.keys(sizeMixPct).sort((a,b) => sizeOrderIndex(a) - sizeOrderIndex(b)).map(s => `
@@ -381,9 +378,10 @@ function _renderProductStatusInner(){
       </div>
       <div class="fa-mix-note">Para un restock de N unidades, esta es tu curva real (no pareja).</div>
     </div>` : ''}
+    </div>
 
     <div class="eyebrow"><span>Por producto</span></div>
-    <div class="sm-seg fa-filters">
+    <div class="sm-seg fa-filters mk-tabs">
       ${filterChips.map(c => `<button class="fa-chip${c.key === faActiveFilter ? ' active on' : ''}" data-fa-filter="${c.key}">${c.label} (${c.count})</button>`).join('')}
     </div>
 
