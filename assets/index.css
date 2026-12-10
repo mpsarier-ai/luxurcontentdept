@@ -1623,3 +1623,7 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 .rz-prod-f em{font-style:normal}
 .rz-today .rz-sub{text-shadow:0 1px 8px rgba(160,30,70,.35)}
 @media (max-width:699px){.rz-dot.huge{font-size:50px}.rz-grad{min-height:190px}.rz-h{font-size:27px}}
+/* Números de puntos más livianos (pedido de MP: no tan gruesos) */
+.rz-dot{font-weight:400}
+.rz-dot.huge{font-weight:400}
+.rz-ring-n .rz-dot{font-weight:500}
