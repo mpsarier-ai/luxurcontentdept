@@ -1,13 +1,13 @@
 // LUXUR Ops · analytics.js
-// Analytics: Canales (presupuesto contra venta real por canal, reglas J5–J8) y Semáforo diario del
+// Analytics: Canales arriba de todo (presupuesto contra venta real por canal, reglas J5–J8) y Semáforo diario del
 // presupuesto (budget_daily contra sales_channel_daily, por canal o total, en pesos o unidades).
 // El Inicio reutiliza smLoad/smSummary/smVal/smMill para su frase del día.
 import { app, supabase, escapeHtml } from './core.js';
 
 // ═══ Analytics · presupuesto contra real por canal (reglas J5–J8 de Juliana) ═══
 export async function renderChannels(){
-  const hero = document.getElementById('anHero'), rail = document.getElementById('anChannels');
-  if (!hero || !rail) return;
+  const rail = document.getElementById('anChannels');
+  if (!rail) return;
   const now = new Date(Date.now() - 5 * 3600_000), today = now.toISOString().slice(0, 10), m0 = today.slice(0, 7) + '-01';
   const mEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
   const [bd, sd, st] = await Promise.all([
@@ -37,10 +37,8 @@ export async function renderChannels(){
       ${has && ritmo != null ? `<span class="gu" style="margin-top:4px">para cumplir hay que vender el ${Math.round(ritmo * 100)} % del presupuesto que queda</span>` : ''}</div>`;
   }).join('');
   rail.innerHTML = cards;
-  const cT = T.toDate ? T.real / T.toDate : null;
-  const best = CH.map(([c, l]) => [agg[c].toDate ? agg[c].real / agg[c].toDate : -1, l]).sort((a, b) => b[0] - a[0])[0];
-  const worst = CH.map(([c, l]) => [agg[c].toDate ? agg[c].real / agg[c].toDate : 9, l]).sort((a, b) => a[0] - b[0])[0];
-  hero.innerHTML = `<div class="k">${MESF[now.getUTCMonth()]}, al ${now.getUTCDate()}</div><p class="say">${cT == null ? `Llevamos <b>${mill(T.real)}</b> este mes.` : `Vamos en <b>${mill(T.real)}</b> de ${mill(T.toDate)} que debíamos llevar: <em>${Math.round(cT * 100)} %</em>. ${best[0] >= 0 ? `${best[1]} es el canal que mejor va` : ''}${worst[0] < 9 && worst[1] !== best[1] ? `, ${worst[1]} el que más falta` : ''}.`}</p>`;
+  const lbl = document.getElementById('anChannelsLbl');
+  if (lbl) lbl.textContent = `Canales · ${MESF[now.getUTCMonth()]}, al ${now.getUTCDate()}`;
 }
 
 // ═══ Analytics · semáforo diario del presupuesto ═══
