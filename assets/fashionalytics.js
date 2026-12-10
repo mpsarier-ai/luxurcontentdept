@@ -3,7 +3,7 @@
 // de 4 semanas (faAnalyze), categorías r1/r2/r3/sold/broken/push/sano/sobre/liquidar, la lista con
 // filtros y la insignia 'Restock/Lote activo' que cruza con app.pipeline y app.batches. Carga el
 // catálogo (app.catalog) y avisa con onCatalogLoaded. Los botones Restock/Lote los atiende Producción.
-import { app, supabase, escapeHtml, shortNameFa, fmtMoneyShort, sizeOrderIndex } from './core.js';
+import { app, supabase, escapeHtml, shortNameFa, fmtMoneyShort, sizeOrderIndex, SUPABASE_URL, SUPABASE_ANON_KEY } from './core.js';
 
 export async function loadProductStatus(){
   const { data } = await supabase.from('shopify_catalog').select('products').eq('id', 1).maybeSingle();
@@ -354,16 +354,7 @@ function _renderProductStatusInner(){
     </div>
 
     <div class="pn-two">
-    ${topRolling.length ? `<div class="fa-top rz-card">
-      <div class="fa-top-head"><span>Top Rolling 30d</span><span class="fa-top-sub">unidades · 30 días</span></div>
-      ${topRolling.map(x => `
-        <div class="fa-bar-row">
-          <div class="fa-bar-name">${escapeHtml(shortNameFa(x.p.title))}</div>
-          <div class="fa-bar-track"><div class="fa-bar-fill" style="width:${Math.round((x.a.u30/maxTop)*100)}%"></div></div>
-          <div class="fa-bar-val">${x.a.u30}</div>
-        </div>
-      `).join('')}
-    </div>` : ''}
+    ${faTopHtml(topRolling, maxTop)}
 
     ${sizeMixTotal > 0 ? `<div class="fa-mix rz-card">
       <div class="fa-top-head"><span>Mix de tallas · 30d</span><span class="fa-top-sub">% de ventas totales</span></div>
@@ -431,6 +422,70 @@ function _renderProductStatusInner(){
     </div>` : ''}
   `;
 }
+
+
+// ═══ Top jeans por fechas, como los reportes de Shopify ═══
+// "30 días" sale del catálogo (ya cargado); los demás periodos se piden a inv-shopify (action top,
+// ShopifyQL sobre ventas netas) y se guardan mientras la app esté abierta.
+const FA_TOP_OPTS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['d7', '7 días'], ['d30', '30 días'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['custom', 'Elegir fechas']];
+const faTop = { key: 'd30', desde: null, hasta: null, cache: {}, loading: false, err: null };
+const bogISO = (off = 0) => new Date(Date.now() - 5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+function faTopRange(k){
+  const t = bogISO(0), m0 = t.slice(0, 8) + '01';
+  const prevEnd = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
+  if (k === 'hoy') return [t, t];
+  if (k === 'ayer') return [bogISO(-1), bogISO(-1)];
+  if (k === 'd7') return [bogISO(-6), t];
+  if (k === 'mes') return [m0, t];
+  if (k === 'mesp') return [prevEnd.slice(0, 8) + '01', prevEnd];
+  if (k === 'custom') return [faTop.desde || bogISO(-6), faTop.hasta || t];
+  return [bogISO(-29), t];
+}
+async function faLoadTop(){
+  const [d, h] = faTopRange(faTop.key), k = d + '|' + h;
+  if (faTop.key === 'd30' || faTop.cache[k]) return renderProductStatus();
+  faTop.loading = true; faTop.err = null; renderProductStatus();
+  try {
+    const { data: s } = await supabase.auth.getSession();
+    const r = await fetch(SUPABASE_URL + '/functions/v1/inv-shopify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify({ action: 'top', desde: d, hasta: h }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'no se pudo consultar Shopify');
+    faTop.cache[k] = (j.rows || []).filter(x => /^JEAN[\s·\-]/i.test(String(x.titulo || '').trim()));
+  } catch (e){ faTop.err = e.message || String(e); }
+  faTop.loading = false; renderProductStatus();
+}
+const fmtRango = (d, h) => { const f = x => { const [y, m, dd] = x.split('-'); return `${+dd} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m - 1]}`; }; return d === h ? f(d) : `${f(d)} – ${f(h)}`; };
+function faTopHtml(topRolling, maxTop){
+  const [d, h] = faTopRange(faTop.key);
+  let rows;
+  if (faTop.key === 'd30') rows = topRolling.map(x => ({ n: shortNameFa(x.p.title), u: x.a.u30, v: null }));
+  else rows = (faTop.cache[d + '|' + h] || []).slice(0, 15).map(x => ({ n: shortNameFa(x.titulo), u: x.unidades, v: x.ventas }));
+  const max = Math.max(1, ...rows.map(r => r.u));
+  const tot = rows.reduce((a, r) => a + r.u, 0);
+  const body = faTop.loading ? '<div class="fa-empty">Consultando Shopify…</div>'
+    : faTop.err ? `<div class="fa-empty">No se pudo traer: ${escapeHtml(faTop.err)}</div>`
+    : !rows.length ? '<div class="fa-empty">No se vendieron jeans en ese periodo</div>'
+    : rows.map(r => `<div class="fa-bar-row">
+        <div class="fa-bar-name">${escapeHtml(r.n)}</div>
+        <div class="fa-bar-track"><div class="fa-bar-fill" style="width:${Math.round(r.u / max * 100)}%"></div></div>
+        <div class="fa-bar-val">${r.u}${r.v ? `<small>${fmtMoneyShort(r.v)}</small>` : ''}</div></div>`).join('');
+  return `<div class="fa-top rz-card">
+      <div class="fa-top-head"><span>Top jeans</span><span class="fa-top-sub">${fmtRango(d, h)}${rows.length && !faTop.loading ? ` · ${tot} uds` : ''}</span></div>
+      <div class="sm-seg fa-top-per">${FA_TOP_OPTS.map(([k, l]) => `<button class="${k === faTop.key ? 'on' : ''}" data-fa-top="${k}">${l}</button>`).join('')}</div>
+      ${faTop.key === 'custom' ? `<div class="fa-top-fechas"><label>Desde<input type="date" id="faTopDesde" value="${d}" max="${bogISO(0)}"></label><label>Hasta<input type="date" id="faTopHasta" value="${h}" max="${bogISO(0)}"></label></div>` : ''}
+      ${body}
+    </div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fa-top]'); if (!b) return;
+  faTop.key = b.getAttribute('data-fa-top'); faLoadTop();
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'faTopDesde' && e.target.id !== 'faTopHasta') return;
+  const d = document.getElementById('faTopDesde').value, h = document.getElementById('faTopHasta').value;
+  if (!d || !h) return;
+  faTop.desde = d <= h ? d : h; faTop.hasta = d <= h ? h : d; faLoadTop();
+});
 
 // Filter chip handler
 document.addEventListener('click', e => {
