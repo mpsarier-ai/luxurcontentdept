@@ -8,6 +8,9 @@
 //   {action:"pos", dias:["2026-12-08"]}     rehace las ventas POS de esos días (desde shop_orders).
 //   {action:"catalogo"}                     cron diario: casa product_gid y archiva lo que ya no está en
 //                                           Shopify (nunca algo que todavía tenga unidades).
+//   {action:"restocks", dias?}              restocks detectados en el historial de inventario de Shopify
+//                                           (saltos de inventario de un día a otro) → inv_restock_eventos.
+//                                           El catálogo diario lo corre con los últimos 10 días.
 //   {action:"top", desde, hasta}            lo llama la app: más vendidos por producto entre dos fechas
 //                                           (ShopifyQL, ventas netas). Solo equipo.
 //   {action:"pedido", numero:"14150"}       lo llama la app: trae un pedido por número. Solo equipo
@@ -150,11 +153,43 @@ async function catalogo() {
       pageInfo{ hasNextPage endCursor } nodes{ id title } } }`, { after });
     for (const n of d.products.nodes) vivos.push({ title: n.title, gid: n.id });
     if (!d.products.pageInfo.hasNextPage) {
-      return { vivos: vivos.length, ...(await rpc("inv_sync_catalogo", { p: vivos })) };
+      const cat = await rpc("inv_sync_catalogo", { p: vivos });
+      const rs = await restocks(10).catch((e) => ({ error: String((e as Error).message || e) }));
+      return { vivos: vivos.length, ...cat, restocks: rs };
     }
     after = d.products.pageInfo.endCursor;
   }
   return { error: "catálogo demasiado largo, no se tocó nada" };
+}
+
+// Restocks reales desde el historial de inventario de Shopify (ShopifyQL, dataset inventory):
+// inventario de cierre por producto y día; un salto hacia arriba de un día al otro es mercancía que
+// entró (restock o ajuste grande). Umbral: +5 unidades y al menos 10 % de lo que había.
+async function restocks(dias = 7) {
+  const hasta = bogota(0), eventos: any[] = [];
+  const prev: Record<string, number> = {};
+  let ventanas = 0;
+  for (let ini = -Math.min(Math.max(dias, 2), 400); ini < 0; ini += 30) {
+    const d0 = bogota(ini), d1 = ini + 30 >= 0 ? hasta : bogota(ini + 30);
+    const d = await gql(`query($q:String!){ shopifyqlQuery(query:$q){ parseErrors tableData{ rows } } }`,
+      { q: `FROM inventory SHOW ending_inventory_units GROUP BY product_title TIMESERIES day SINCE ${d0} UNTIL ${d1} LIMIT 20000` });
+    const r = d.shopifyqlQuery;
+    if (r?.parseErrors?.length) throw new Error(r.parseErrors.join("; "));
+    const rows = (r?.tableData?.rows || []).filter((x: any) => x.product_title)
+      .sort((a: any, b: any) => (a.product_title < b.product_title ? -1 : a.product_title > b.product_title ? 1 : String(a.day).localeCompare(String(b.day))));
+    for (const x of rows) {
+      const t = x.product_title, v = +x.ending_inventory_units || 0, dia = String(x.day).slice(0, 10);
+      if (t in prev) {
+        const delta = v - prev[t];
+        if (delta >= Math.max(5, Math.round(Math.max(prev[t], 0) * 0.1))) eventos.push({ t, d: dia, u: delta, a: prev[t], b: v });
+      }
+      prev[t] = v;
+    }
+    ventanas++;
+  }
+  let guardados = 0;
+  for (let i = 0; i < eventos.length; i += 500) guardados += await rpc("inv_upsert_restocks", { p: eventos.slice(i, i + 500) });
+  return { ventanas, eventos: eventos.length, guardados };
 }
 
 async function esEquipo(req: Request) {
@@ -208,6 +243,7 @@ Deno.serve(async (req) => {
       return json(200, { pos: out });
     }
     if (action === "catalogo") return json(200, await catalogo());
+    if (action === "restocks") return json(200, await restocks(Math.min(+body.dias || 7, 400)));
     return json(400, { error: "acción desconocida" });
   } catch (e) {
     return json(500, { error: String((e as Error).message || e) });

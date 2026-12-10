@@ -240,3 +240,22 @@ insert into sync_expectations(job, label, every_minutes, source_table, ts_column
 on conflict (job) do nothing;
 -- Backfill hecho el 2026-12-09: {"action":"sync","desde":"2026-11-20"} en dos tandas → 710 pedidos.
 -- Las ventas POS ya no dependen de la tarea nocturna de Isa: se rehacen hoy y ayer cada 15 min.
+
+-- ─── Entradas de inventario desde el historial de Shopify (dic 2026) ──────
+-- inv-shopify {action:"restocks"} lee FROM inventory SHOW ending_inventory_units GROUP BY product_title
+-- TIMESERIES day y guarda cada salto hacia arriba (+5 uds y ≥10 % de lo que había). Analytics · Jeans
+-- toma la entrada cercana a la publicación como lanzamiento y las siguientes como restocks.
+-- Backfill del 2026-12-10: 365 días → 299 entradas. El catálogo diario (5:20 am) repasa 10 días.
+create table if not exists public.inv_restock_eventos (
+  product_title text not null,
+  day date not null,
+  unidades int not null,
+  antes int,
+  despues int,
+  detectado_at timestamptz not null default now(),
+  primary key (product_title, day)
+);
+alter table public.inv_restock_eventos enable row level security;
+create policy inv_restock_eventos_team on public.inv_restock_eventos for select to authenticated using (public.is_team_member());
+-- inv_upsert_restocks(p jsonb): upsert por (product_title, day). Solo service role.
+revoke execute on function public.inv_upsert_restocks(jsonb) from public, anon, authenticated;
