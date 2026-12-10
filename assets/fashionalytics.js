@@ -312,7 +312,11 @@ function _renderProductStatusInner(){
     sizeMixPct[s] = sizeMixTotal > 0 ? Math.round((sizeMix[s] / sizeMixTotal) * 100) : 0;
   });
 
-  if (meta) meta.textContent = `${analyzed.length} jeans · ${hasNative ? 'native Shopify' : 'aprox órdenes'}`;
+  // Stock: unidades disponibles en Shopify (todas las ubicaciones), sin contar tallas en negativo
+  const stockUnits = analyzed.reduce((s, x) => s + Math.max(0, x.a.stockReal || 0), 0);
+  const refsConStock = analyzed.filter(x => (x.a.stockReal || 0) > 0).length;
+  const sizesEnCero = analyzed.reduce((s, x) => s + x.a.variants.filter(v => v.ending <= 0).length, 0);
+  if (meta) meta.textContent = `${analyzed.length} referencias${hasNative ? '' : ' · aprox. por órdenes'}`;
 
   // Filtros (solo categorías con productos)
   const filterChips = [
@@ -333,27 +337,24 @@ function _renderProductStatusInner(){
   });
 
   el.innerHTML = `
-    <div class="fa-kpis">
-      <div class="fa-kpi">
-        <div class="fa-kpi-label">Vendido 30d</div>
-        <div class="fa-kpi-num">${sold30}</div>
-        <div class="fa-kpi-sub">unidades · jeans activos</div>
-      </div>
-      <div class="fa-kpi lost">
-        <div class="fa-kpi-label">Venta perdida 30d</div>
-        <div class="fa-kpi-num">${lostUnitsTotal}</div>
-        <div class="fa-kpi-sub">${fmtMoneyShort(lostMoneyTotal)} · quiebres de talla</div>
-      </div>
-      <div class="fa-kpi urgente">
-        <div class="fa-kpi-label">Restock urgente</div>
-        <div class="fa-kpi-num">${counts.r1}</div>
-        <div class="fa-kpi-sub">ST ≥ 80% · agotándose</div>
-      </div>
-      <div class="fa-kpi push">
-        <div class="fa-kpi-label">Marketing push</div>
-        <div class="fa-kpi-num">${counts.push}</div>
-        <div class="fa-kpi-sub">pauta + contenido</div>
-      </div>
+    <div class="rail fa-rail">
+      <div class="need-m later" style="cursor:default"><span class="mn">Jeans en stock</span>
+        <span class="gp">${stockUnits.toLocaleString('es-CO')}</span>
+        <span class="gu">unidades en Shopify, todas las tiendas</span>
+        <span class="cv"><span><b>${refsConStock} de ${analyzed.length}</b>referencias con stock</span></span>
+        ${sizesEnCero ? `<span class="gu" style="margin-top:4px">${sizesEnCero} ${sizesEnCero === 1 ? 'talla en cero' : 'tallas en cero'}</span>` : ''}</div>
+      <div class="need-m ok" style="cursor:default"><span class="mn">Vendido 30 días</span>
+        <span class="gp">${sold30.toLocaleString('es-CO')}</span>
+        <span class="gu">unidades de jeans activos</span></div>
+      <div class="need-m ${lostUnitsTotal ? 'bad' : ''}" style="cursor:default"><span class="mn">Venta perdida 30 días</span>
+        <span class="gp">${lostUnitsTotal}</span>
+        <span class="gu">${lostUnitsTotal ? fmtMoneyShort(lostMoneyTotal) + ' por tallas agotadas' : 'sin quiebres de talla'}</span></div>
+      <div class="need-m ${counts.r1 ? 'warn' : ''}" data-fa-filter="r1"><span class="mn">Restock urgente</span>
+        <span class="gp">${counts.r1}</span>
+        <span class="gu">sell-through ≥ 80 %, agotándose</span></div>
+      <div class="need-m" data-fa-filter="push"><span class="mn">Marketing push</span>
+        <span class="gp">${counts.push}</span>
+        <span class="gu">necesitan pauta y contenido</span></div>
     </div>
 
     ${topRolling.length ? `<div class="fa-top">
@@ -381,9 +382,9 @@ function _renderProductStatusInner(){
       <div class="fa-mix-note">Para un restock de N unidades, esta es tu curva real (no pareja).</div>
     </div>` : ''}
 
-    <div class="fa-filters-head">Detalle por producto</div>
-    <div class="fa-filters">
-      ${filterChips.map(c => `<button class="fa-chip${c.key === faActiveFilter ? ' active' : ''}" data-fa-filter="${c.key}">${c.label} (${c.count})</button>`).join('')}
+    <div class="eyebrow"><span>Por producto</span></div>
+    <div class="sm-seg fa-filters">
+      ${filterChips.map(c => `<button class="fa-chip${c.key === faActiveFilter ? ' active on' : ''}" data-fa-filter="${c.key}">${c.label} (${c.count})</button>`).join('')}
     </div>
 
     <div class="fa-grid">
