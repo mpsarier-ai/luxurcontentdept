@@ -1734,3 +1734,42 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 .rz-top-per::-webkit-scrollbar{display:none}
 .rz-top-per button{font-size:11.5px;padding:6px 12px}
 .rz-prods .fa-empty{flex:1 0 100%}
+
+/* ═══ Jeans · qué hacer (assets/fashionalytics.js) ═══ */
+.fj-hero{padding:18px 20px;margin-bottom:12px}
+.fj-say{font-family:'Poppins',sans-serif;font-size:19px;line-height:1.35;letter-spacing:-.01em;margin:6px 0 2px}
+.fj-say em{font-style:normal;background:#f6d6d6;color:#8f2f2a;border-radius:8px;padding:0 6px}
+.fj-grupos{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin:0 -2px 6px;scroll-snap-type:x mandatory}
+.fj-grupos::-webkit-scrollbar{display:none}
+.fj-g{flex:0 0 auto;min-width:150px;max-width:190px;scroll-snap-align:start;border:none;text-align:left;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:14px 16px;color:var(--black)}
+.fj-g .rz-dot{font-size:38px;margin-top:4px}
+.fj-gs{font-size:11.5px;color:var(--grey);line-height:1.3}
+.fj-g.on{outline:2px solid var(--black);outline-offset:-2px}
+.fj-g.bad{background:linear-gradient(160deg,var(--paper) 0%,#f6d0d0 100%)}
+.fj-g.warn{background:linear-gradient(160deg,var(--paper) 0%,#f5e3bd 100%)}
+.fj-g.rosa{background:linear-gradient(160deg,var(--paper) 0%,#f6dde3 100%)}
+.fj-g.ok{background:linear-gradient(160deg,var(--paper) 0%,#dcebcf 100%)}
+.fj-th{display:flex;align-items:center;margin-top:8px;padding-left:6px}
+.fj-th img,.fj-th i{width:28px;height:36px;border-radius:8px;object-fit:cover;background:var(--cream-dark);margin-left:-6px;border:2px solid var(--paper);display:block}
+.fj-th b{font-size:10.5px;color:var(--grey);margin-left:6px;font-weight:600}
+.fj-list{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:18px;scroll-margin-top:20px}
+.fj-card{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.fj-top{display:flex;gap:12px;align-items:flex-start}
+.fj-top img,.fj-noimg{width:62px;height:80px;border-radius:14px;object-fit:cover;background:var(--cream-dark);flex:none}
+.fj-bd{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start}
+.fj-bd .rz-badge{font-size:9.5px}
+.fj-n{flex-basis:100%;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;line-height:1.25;margin-top:2px}
+.fj-l{flex-basis:100%;font-size:12px;color:var(--grey)}.fj-l b{color:var(--black)}
+.fj-ts{display:flex;flex-wrap:wrap;gap:5px}
+.fj-t{display:flex;flex-direction:column;align-items:center;min-width:44px;border-radius:10px;padding:5px 6px;font-family:'Poppins',sans-serif;font-size:14px;font-weight:600;background:#e3ecdc;color:#3f5a35}
+.fj-t b{font-size:9.5px;font-weight:600;opacity:.7}
+.fj-t i{font-style:normal;font-size:9px;font-weight:400;opacity:.75;min-height:11px}
+.fj-t.mid{background:#f3ead3;color:#7a5f1c}.fj-t.out{background:#f2dad8;color:#8f2f2a}
+.fj-lost{font-size:12px;color:#8f2f2a;background:#fbecec;border-radius:10px;padding:7px 10px}
+.fj-que{font-size:13px;line-height:1.4;border-top:1px solid var(--line);padding-top:10px}
+.fj-que b{font-family:'Poppins',sans-serif}
+.fj-card .fa-actions{margin:0}.fj-card .fa-active-badge{margin:0}
+.fj-ref{margin-top:6px}
+@media (min-width:700px){.fj-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.fj-say{font-size:22px}}
+@media (min-width:1280px){.fj-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:699px){.fj-g{min-width:136px}.fj-g .rz-dot{font-size:32px}}
