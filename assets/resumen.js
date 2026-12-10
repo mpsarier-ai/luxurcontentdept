@@ -88,7 +88,7 @@ function paint(){
 
   el.innerHTML = `
   <div class="rz">
-    <div class="rz-card rz-head">
+    <div class="rz-card rz-head rz-go" data-rz-tab="semaforo" role="button" tabindex="0">
       <div class="rz-k">${mesL.charAt(0).toUpperCase() + mesL.slice(1)} · al ${now.getUTCDate()}</div>
       <h2 class="rz-h">${cump == null ? `Llevamos <b>${mill(sold)}</b>` : `Vamos en <b>${Math.round(cump * 100)} %</b> de la meta`}</h2>
       <div class="rz-trio">
@@ -104,42 +104,48 @@ function paint(){
       </div>
     </div>
 
-    <div class="rz-card rz-today">
+    <div class="rz-card rz-today rz-go" data-rz-tab="semaforo" role="button" tabindex="0">
       <div class="rz-k">Hoy</div>
       <svg class="rz-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" stroke-dasharray="${(rHoy * 251.3).toFixed(1)} 251.3"/></svg>
       <div class="rz-ring-n"><span class="rz-dot">${hoyD.g ? pct(hoyD.s, hoyD.g) + '%' : mill(hoyD.s)}</span></div>
       <div class="rz-sub">${mill(hoyD.s)}${hoyD.g ? ` de ${mill(hoyD.g)}` : ' sin meta'}</div>
     </div>
 
-    <div class="rz-card rz-store">
+    <div class="rz-card rz-store rz-go" data-rz-tab="tienda" role="button" tabindex="0">
       <div class="rz-k">Tienda hoy</div>
       <span class="rz-dot big">${store?.visitas ?? '—'}</span><div class="rz-sub">${store?.visitas != null ? 'personas entraron' : 'sin conteo todavía'}</div>
       <div class="rz-mini"><span><b>${store?.posOrders ?? 0}</b> ventas POS</span><span><b>${conv != null ? conv + ' %' : '—'}</b> conversión</span>${store?.sesiones != null ? `<span><b>${store.sesiones}</b> sesiones web · ${store.onOrders} pedidos</span>` : ''}</div>
     </div>
 
-    <div class="rz-card rz-grad ${est}">
+    <div class="rz-card rz-grad ${est} rz-go" data-rz-tab="semaforo" role="button" tabindex="0">
       <div class="rz-k">Cumplimiento del mes</div>
       <span class="rz-dot huge">${cump == null ? '—' : Math.round(cump * 100)}</span>
       <div class="rz-sub">${cump == null ? 'sin presupuesto este mes' : `% · ${EST_LBL[est]}`}</div>
       <div class="rz-bars">${serie.map(x => `<i class="${x.st}" style="height:${Math.max(3, Math.round((x.g ? Math.min(1.4, x.s / x.g) : 0) * 22))}px"></i>`).join('')}</div>
     </div>
 
-    <div class="rz-card rz-grad proj">
+    <div class="rz-card rz-grad proj rz-go" data-rz-tab="semaforo" role="button" tabindex="0">
       <div class="rz-k">Cierre proyectado</div>
       <span class="rz-dot huge">${mill(proj).replace('$', '')}</span>
       <div class="rz-sub">de ${mill(goalMonth)} de meta${goalMonth ? ` · ${pct(proj, goalMonth)} %` : ''}</div>
       <div class="rz-ruler">${Array.from({ length: 31 }, (_, i) => `<i class="${i % 5 === 0 ? 'l' : ''}"></i>`).join('')}${goalMonth ? `<b style="left:${Math.min(98, Math.max(2, proj / goalMonth * 70))}%"></b><em style="left:70%"></em>` : ''}</div>
     </div>
 
-    <div class="rz-card rz-stock" data-rz-tab="jeans" role="button" tabindex="0">
+    <div class="rz-card rz-stock rz-go" data-rz-tab="jeans" role="button" tabindex="0">
       <div class="rz-k">Jeans en stock</div>
       <span class="rz-dot big">${stock.toLocaleString('es-CO')}</span><div class="rz-sub">unidades en Shopify, todas las tiendas</div>
       <div class="rz-prog"><i style="width:${jeans.length ? Math.round(conStock / jeans.length * 100) : 0}%"></i></div>
       <div class="rz-mini"><span><b>${conStock} de ${jeans.length}</b> referencias con stock</span><span><b>${tallasCero}</b> tallas en cero</span></div>
     </div>
 
+    <div class="rz-card rz-dem rz-go" data-rz-tab="demanda" role="button" tabindex="0">
+      <div class="rz-k">Demanda</div>
+      <div class="rz-dem-t">Lo que las clientas buscan, ponen en el carrito y piden cuando no hay</div>
+      <span class="rz-arrow">→</span>
+    </div>
+
     <div class="rz-sec"><div class="rz-sec-h"><div><h3>Canales</h3><p>Venta del mes contra el presupuesto a la fecha</p></div><button class="rz-all" data-rz-tab="semaforo">Ver semáforo</button></div>
-      <div class="rz-tiles">${ch.map(x => { const e = estado(x.r); return `<div class="rz-card rz-tile">
+      <div class="rz-tiles">${ch.map(x => { const e = estado(x.r); return `<div class="rz-card rz-tile rz-go" data-rz-tab="${x.c === 'online' ? 'online' : x.c === 'tienda' ? 'tienda' : 'semaforo'}" role="button" tabindex="0">
         <div class="rz-tile-h"><span>${x.ico}</span>${x.label}<i class="rz-tag ${e}">${x.g ? EST_LBL[e] : 'Sin meta'}</i></div>
         <span class="rz-dot">${x.g ? Math.round(x.r * 100) + '%' : mill(x.s)}</span>
         <div class="rz-sub">${mill(x.s)}${x.g ? ` de ${mill(x.g)}` : ' este mes'}</div>
@@ -149,7 +155,7 @@ function paint(){
     <div class="rz-sec"><div class="rz-sec-h"><div><h3>Top jeans</h3><p>Los que más se vendieron en 30 días</p></div><button class="rz-all" data-rz-tab="jeans">Ver todos</button></div>
       <div class="rz-tiles rz-prods">${top.length ? top.map((p, i) => { const img = p.image || findCatalogPhoto(p.title, p.gid); const price = (p.sizes || []).find(s => s.price)?.price; const cero = (p.sizes || []).filter(s => (s.available ?? 0) <= 0).length;
         const badge = (p.total || 0) <= 0 ? ['Agotado', 'bad'] : i === 0 ? ['Más vendido', 'hot'] : cero ? [`${cero} ${cero === 1 ? 'talla' : 'tallas'} en cero`, 'warn'] : i < 3 ? ['Top 3', 'hot'] : ['En stock', ''];
-        return `<div class="rz-card rz-prod"><i class="rz-badge ${badge[1]}">${badge[0]}</i>
+        return `<div class="rz-card rz-prod rz-go" data-rz-tab="jeans" role="button" tabindex="0"><i class="rz-badge ${badge[1]}">${badge[0]}</i>
           <div class="ph">${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : '<span></span>'}</div>
           <div class="nm">${escapeHtml(shortNameFa(p.title))}</div>
           <div class="rz-prod-f">${price ? `<span>${money(price)}</span>` : ''}<em><b>${u30(p)}</b> vendidos · ${Math.max(0, p.total || 0)} en stock</em></div></div>`; }).join('') : '<div class="fa-empty">Todavía no hay ventas de jeans en 30 días</div>'}</div>
@@ -165,9 +171,31 @@ function spark(pts){
   return `<svg class="rz-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${p}"/><circle cx="${(last * w).toFixed(1)}" cy="${(26 - pts[last] / max * 22).toFixed(1)}" r="2.2"/></svg>`;
 }
 
-// Los atajos abren la pestaña de detalle correspondiente
+// ── Detalle: cada tarjeta abre su panel en la misma sección, con "‹ Resumen" para volver ──
+const DET_T = { semaforo: 'Semáforo del mes', tienda: 'Tienda física', online: 'Online', demanda: 'Demanda', jeans: 'Jeans' };
+export function openDetail(tab){
+  const sec = document.getElementById('hubFashionalytics'), btn = document.querySelector(`[data-tabs="an"] [data-tab="${tab}"]`);
+  if (!sec || !btn) return;
+  btn.click();   // el manejador de pestañas muestra el panel y esconde los demás
+  document.getElementById('anResumen').hidden = true;
+  document.getElementById('anBack').hidden = false;
+  document.getElementById('anDetTitle').textContent = DET_T[tab] || '';
+  sec.classList.add('an-detail'); sec.scrollTo({ top: 0 });
+}
+export function closeDetail(){
+  const sec = document.getElementById('hubFashionalytics'); if (!sec || !sec.classList.contains('an-detail')) return;
+  document.querySelectorAll('[data-panel^="an:"]').forEach(p => { p.hidden = true; });
+  document.getElementById('anResumen').hidden = false;
+  document.getElementById('anBack').hidden = true;
+  sec.classList.remove('an-detail'); sec.scrollTo({ top: 0 });
+}
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-rz-tab]'); if (!b) return;
-  const tab = document.querySelector(`[data-tabs="an"] [data-tab="${b.getAttribute('data-rz-tab')}"]`);
-  if (tab){ tab.click(); tab.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (e.target.closest('[data-rz-back]')) return closeDetail();
+  const b = e.target.closest('[data-rz-tab]'); if (b) openDetail(b.getAttribute('data-rz-tab'));
 });
+document.addEventListener('keydown', e => {
+  const b = e.target.closest?.('.rz-go[data-rz-tab]');
+  if (b && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); openDetail(b.getAttribute('data-rz-tab')); }
+});
+// Al volver a entrar a Analytics, siempre el resumen
+window.addEventListener('hashchange', () => { if (location.hash === '#fashionalytics') closeDetail(); });
