@@ -1773,3 +1773,4 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 @media (min-width:700px){.fj-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.fj-say{font-size:22px}}
 @media (min-width:1280px){.fj-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:699px){.fj-g{min-width:136px}.fj-g .rz-dot{font-size:32px}}
+.rz-back[hidden],#anResumen[hidden]{display:none!important}
