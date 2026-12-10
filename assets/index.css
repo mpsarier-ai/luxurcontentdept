@@ -1526,3 +1526,17 @@ a.act-card{text-decoration:none}
 #prodStatus .sm-seg .fa-chip{border:1px solid var(--line);background:transparent;color:var(--black);box-shadow:none;font-family:'Poppins',sans-serif;font-size:12.5px;font-weight:500;padding:7px 14px;border-radius:999px;white-space:nowrap;flex:none}
 #prodStatus .sm-seg .fa-chip.on{background:var(--black);border-color:var(--black);color:var(--cream);font-weight:600}
 .fa-inv-more{display:block;text-decoration:none;color:var(--grey);margin:14px 0 4px}
+
+/* ═══ Ventanas (need-sheet) sobre toda la pantalla ═══
+   Una sección abierta conservaba transform/will-change de la animación de entrada; eso volvía la
+   sección el "marco" de sus ventanas fixed: en celular quedaban al final de la pestaña y debajo de la
+   barra, en PC detrás del panel lateral. Abierta, la sección ya no tiene transform. */
+.hub-section.open{transform:none;will-change:auto}
+.need-sheet{z-index:300}
+/* La barra de abajo se esconde mientras hay una ventana abierta (la sección es su propio nivel) */
+body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
+@media (min-width:1024px){
+  body:has(.need-sheet.on) .hub-tabbar{visibility:visible}
+  .hub-section .need-sheet .bg{left:calc(var(--side) + 28px)}
+  .need-sheet .pn{left:calc(var(--side) + 48px);right:40px;bottom:24px;max-width:720px;margin:0 auto;border-radius:26px;max-height:calc(100vh - 48px)}
+}
