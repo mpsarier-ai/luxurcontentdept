@@ -136,6 +136,8 @@ export async function loadPipeline(){
   app.batches = batchRes.error ? [] : (batchRes.data || []);
   if (batchRes.error) console.warn('batches load failed (¿corriste production_batches_upgrade.sql?):', batchRes.error.message);
   renderPipeline();
+  // Jeans (Analytics) usa el pipeline para el último restock de cada jean
+  window.dispatchEvent(new Event('pipeline-loaded'));
   loadSupplierLink();
   loadNeedPlan().then(renderNeed).catch(e => console.warn('need', e));
   loadSupplies().catch(e => console.warn('insumos', e));
