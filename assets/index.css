@@ -1725,3 +1725,12 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 .fa-top-fechas label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--grey)}
 .fa-top-fechas input{border:none;background:var(--cream);border-radius:12px;padding:8px 10px;font-family:'Poppins',sans-serif;font-size:13px}
 .fa-bar-val small{display:block;font-size:10px;color:var(--grey);font-weight:400}
+.fa-top-per{overflow-x:auto;scrollbar-width:none;max-width:100%}
+.fa-top-per::-webkit-scrollbar{display:none}
+.fa-top-per button,.rz-top-per button{flex:none!important;white-space:nowrap}
+.fa-top{min-width:0;overflow:hidden}
+.fa-top-head{flex-wrap:wrap;gap:4px 10px}
+.rz-top-per{margin:-2px 0 12px;overflow-x:auto;scrollbar-width:none}
+.rz-top-per::-webkit-scrollbar{display:none}
+.rz-top-per button{font-size:11.5px;padding:6px 12px}
+.rz-prods .fa-empty{flex:1 0 100%}

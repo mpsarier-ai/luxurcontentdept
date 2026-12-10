@@ -427,10 +427,10 @@ function _renderProductStatusInner(){
 // ═══ Top jeans por fechas, como los reportes de Shopify ═══
 // "30 días" sale del catálogo (ya cargado); los demás periodos se piden a inv-shopify (action top,
 // ShopifyQL sobre ventas netas) y se guardan mientras la app esté abierta.
-const FA_TOP_OPTS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['d7', '7 días'], ['d30', '30 días'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['custom', 'Elegir fechas']];
-const faTop = { key: 'd30', desde: null, hasta: null, cache: {}, loading: false, err: null };
+export const FA_TOP_OPTS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['d7', '7 días'], ['d30', '30 días'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['custom', 'Elegir fechas']];
+const faTop = { key: 'd30', desde: null, hasta: null, loading: false, err: null };
 const bogISO = (off = 0) => new Date(Date.now() - 5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
-function faTopRange(k){
+export function faTopRange(k, custom = faTop){
   const t = bogISO(0), m0 = t.slice(0, 8) + '01';
   const prevEnd = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
   if (k === 'hoy') return [t, t];
@@ -438,28 +438,33 @@ function faTopRange(k){
   if (k === 'd7') return [bogISO(-6), t];
   if (k === 'mes') return [m0, t];
   if (k === 'mesp') return [prevEnd.slice(0, 8) + '01', prevEnd];
-  if (k === 'custom') return [faTop.desde || bogISO(-6), faTop.hasta || t];
+  if (k === 'custom') return [custom.desde || bogISO(-6), custom.hasta || t];
   return [bogISO(-29), t];
 }
+// Jeans más vendidos entre dos fechas (lo comparten este panel y el resumen). Se guarda en memoria.
+const topCache = {};
+export async function faFetchTop(d, h){
+  const k = d + '|' + h; if (topCache[k]) return topCache[k];
+  const { data: s } = await supabase.auth.getSession();
+  const r = await fetch(SUPABASE_URL + '/functions/v1/inv-shopify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify({ action: 'top', desde: d, hasta: h }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'no se pudo consultar Shopify');
+  return (topCache[k] = (j.rows || []).filter(x => /^JEAN[\s·\-]/i.test(String(x.titulo || '').trim())));
+}
+export const faTopCached = (d, h) => topCache[d + '|' + h];
 async function faLoadTop(){
-  const [d, h] = faTopRange(faTop.key), k = d + '|' + h;
-  if (faTop.key === 'd30' || faTop.cache[k]) return renderProductStatus();
+  const [d, h] = faTopRange(faTop.key);
+  if (faTop.key === 'd30' || faTopCached(d, h)) return renderProductStatus();
   faTop.loading = true; faTop.err = null; renderProductStatus();
-  try {
-    const { data: s } = await supabase.auth.getSession();
-    const r = await fetch(SUPABASE_URL + '/functions/v1/inv-shopify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify({ action: 'top', desde: d, hasta: h }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'no se pudo consultar Shopify');
-    faTop.cache[k] = (j.rows || []).filter(x => /^JEAN[\s·\-]/i.test(String(x.titulo || '').trim()));
-  } catch (e){ faTop.err = e.message || String(e); }
+  try { await faFetchTop(d, h); } catch (e){ faTop.err = e.message || String(e); }
   faTop.loading = false; renderProductStatus();
 }
-const fmtRango = (d, h) => { const f = x => { const [y, m, dd] = x.split('-'); return `${+dd} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m - 1]}`; }; return d === h ? f(d) : `${f(d)} – ${f(h)}`; };
+export const fmtRango = (d, h) => { const f = x => { const [y, m, dd] = x.split('-'); return `${+dd} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m - 1]}`; }; return d === h ? f(d) : `${f(d)} – ${f(h)}`; };
 function faTopHtml(topRolling, maxTop){
   const [d, h] = faTopRange(faTop.key);
   let rows;
   if (faTop.key === 'd30') rows = topRolling.map(x => ({ n: shortNameFa(x.p.title), u: x.a.u30, v: null }));
-  else rows = (faTop.cache[d + '|' + h] || []).slice(0, 15).map(x => ({ n: shortNameFa(x.titulo), u: x.unidades, v: x.ventas }));
+  else rows = (faTopCached(d, h) || []).slice(0, 15).map(x => ({ n: shortNameFa(x.titulo), u: x.unidades, v: x.ventas }));
   const max = Math.max(1, ...rows.map(r => r.u));
   const tot = rows.reduce((a, r) => a + r.u, 0);
   const body = faTop.loading ? '<div class="fa-empty">Consultando Shopify…</div>'
