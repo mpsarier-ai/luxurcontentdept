@@ -1,0 +1,27 @@
+{
+ "d22": {
+  "when": "2026-12-22 7:30 PM",
+  "subject": "en medellín todavía llega antes del 24",
+  "preview": "pide antes de las 3 p. m. y te llega el mismo día. fuera de Medellín, la tarjeta de regalo llega en minutos."
+ },
+ "d24": {
+  "when": "2026-12-24 9:00 AM",
+  "subject": "el regalo que todavía llega hoy",
+  "preview": "la tarjeta de regalo LUXUR llega a su correo en minutos. en Medellín, pide antes de las 3 p. m."
+ },
+ "d26": {
+  "when": "2026-12-26 11:00 AM",
+  "subject": "lo que no te regalaron",
+  "preview": "los jeans nuevos de diciembre, todavía en todas las tallas."
+ },
+ "d28": {
+  "when": "2026-12-28 7:30 PM",
+  "subject": "tu jean para el 31",
+  "preview": "negro, brillo y estrellas. en Medellín llega el mismo día pidiendo antes de las 3 p. m."
+ },
+ "d30": {
+  "when": "2026-12-30 9:00 AM",
+  "subject": "pide hoy y lo estrenas mañana",
+  "preview": "en Medellín, pide antes de las 3 p. m. y te llega hoy. gracias por este año."
+ }
+}
