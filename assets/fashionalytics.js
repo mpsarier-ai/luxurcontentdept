@@ -487,10 +487,16 @@ document.addEventListener('click', e => {
 
 
 // ═══ Top jeans por fechas, como los reportes de Shopify ═══
-// "30 días" sale del catálogo (ya cargado); los demás periodos se piden a inv-shopify (action top,
-// ShopifyQL sobre ventas netas) y se guardan mientras la app esté abierta.
+// "30 días" sale del catálogo (ya cargado); los demás periodos se piden a la función top-ventas
+// (ShopifyQL sobre ventas netas) y se guardan mientras la app esté abierta.
+// Por canal (Online, Tienda física, Chat) siempre sale de top-ventas, que trae el reparto de cada
+// jean con los mismos canales del Semáforo (chat = whatsapp: draft orders, Shopify Mobile, conectores).
 export const FA_TOP_OPTS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Semana a la fecha'], ['d7', '7 días'], ['d30', '30 días'], ['mes', 'Este mes'], ['mesp', 'Mes pasado'], ['custom', 'Elegir fechas']];
-const faTop = { key: 'd30', desde: null, hasta: null, loading: false, err: null };
+export const FA_TOP_CH = [['todos', 'Todos'], ['online', 'Online'], ['tienda', 'Tienda física'], ['whatsapp', 'Chat']];
+export const faTopChLbl = c => (FA_TOP_CH.find(x => x[0] === c) || FA_TOP_CH[0])[1];
+// "…se vendieron online / en tienda física / por chat"
+export const faTopDonde = c => ({ online: ' online', tienda: ' en tienda física', whatsapp: ' por chat' }[c] || '');
+const faTop = { key: 'd30', canal: 'todos', desde: null, hasta: null, loading: false, err: null };
 const bogISO = (off = 0) => new Date(Date.now() - 5 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
 export function faTopRange(k, custom = faTop){
   const t = bogISO(0), m0 = t.slice(0, 8) + '01';
@@ -509,15 +515,24 @@ const topCache = {};
 export async function faFetchTop(d, h){
   const k = d + '|' + h; if (topCache[k]) return topCache[k];
   const { data: s } = await supabase.auth.getSession();
-  const r = await fetch(SUPABASE_URL + '/functions/v1/inv-shopify', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify({ action: 'top', desde: d, hasta: h }) });
+  const r = await fetch(SUPABASE_URL + '/functions/v1/top-ventas', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify({ desde: d, hasta: h }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'no se pudo consultar Shopify');
   return (topCache[k] = (j.rows || []).filter(x => /^JEAN[\s·\-]/i.test(String(x.titulo || '').trim())));
 }
 export const faTopCached = (d, h) => topCache[d + '|' + h];
+// Filas de un periodo ya consultado, para todos los canales o uno solo (ordenadas por unidades)
+export function faTopRows(d, h, canal = 'todos'){
+  const rows = faTopCached(d, h) || [];
+  if (canal === 'todos') return rows;
+  return rows.map(x => ({ titulo: x.titulo, unidades: x.canales?.[canal]?.u || 0, ventas: x.canales?.[canal]?.v || 0 }))
+    .filter(x => x.unidades > 0).sort((a, b) => b.unidades - a.unidades);
+}
+// ¿Hace falta ir a Shopify? "30 días" de todos los canales sale del catálogo
+export const faTopNeedsFetch = (key, canal, d, h) => !(key === 'd30' && canal === 'todos') && !faTopCached(d, h);
 async function faLoadTop(){
   const [d, h] = faTopRange(faTop.key);
-  if (faTop.key === 'd30' || faTopCached(d, h)) return renderProductStatus();
+  if (!faTopNeedsFetch(faTop.key, faTop.canal, d, h)) return renderProductStatus();
   faTop.loading = true; faTop.err = null; renderProductStatus();
   try { await faFetchTop(d, h); } catch (e){ faTop.err = e.message || String(e); }
   faTop.loading = false; renderProductStatus();
@@ -526,25 +541,28 @@ export const fmtRango = (d, h) => { const f = x => { const [y, m, dd] = x.split(
 function faTopHtml(topRolling, maxTop){
   const [d, h] = faTopRange(faTop.key);
   let rows;
-  if (faTop.key === 'd30') rows = topRolling.map(x => ({ n: shortNameFa(x.p.title), u: x.a.u30, v: null }));
-  else rows = (faTopCached(d, h) || []).slice(0, 15).map(x => ({ n: shortNameFa(x.titulo), u: x.unidades, v: x.ventas }));
+  if (faTop.key === 'd30' && faTop.canal === 'todos') rows = topRolling.map(x => ({ n: shortNameFa(x.p.title), u: x.a.u30, v: null }));
+  else rows = faTopRows(d, h, faTop.canal).slice(0, 15).map(x => ({ n: shortNameFa(x.titulo), u: x.unidades, v: x.ventas }));
   const max = Math.max(1, ...rows.map(r => r.u));
   const tot = rows.reduce((a, r) => a + r.u, 0);
   const body = faTop.loading ? '<div class="fa-empty">Consultando Shopify…</div>'
     : faTop.err ? `<div class="fa-empty">No se pudo traer: ${escapeHtml(faTop.err)}</div>`
-    : !rows.length ? '<div class="fa-empty">No se vendieron jeans en ese periodo</div>'
+    : !rows.length ? `<div class="fa-empty">No se vendieron jeans en ese periodo${faTopDonde(faTop.canal)}</div>`
     : rows.map(r => `<div class="fa-bar-row">
         <div class="fa-bar-name">${escapeHtml(r.n)}</div>
         <div class="fa-bar-track"><div class="fa-bar-fill" style="width:${Math.round(r.u / max * 100)}%"></div></div>
         <div class="fa-bar-val">${r.u}${r.v ? `<small>${fmtMoneyShort(r.v)}</small>` : ''}</div></div>`).join('');
   return `<div class="fa-top rz-card">
-      <div class="fa-top-head"><span>Top jeans</span><span class="fa-top-sub">${fmtRango(d, h)}${rows.length && !faTop.loading ? ` · ${tot} uds` : ''}</span></div>
+      <div class="fa-top-head"><span>Top jeans${faTop.canal === 'todos' ? '' : ' · ' + faTopChLbl(faTop.canal)}</span><span class="fa-top-sub">${fmtRango(d, h)}${rows.length && !faTop.loading ? ` · ${tot} uds` : ''}</span></div>
+      <div class="sm-seg fa-top-per fa-top-ch" role="tablist" aria-label="Canal">${FA_TOP_CH.map(([k, l]) => `<button role="tab" aria-selected="${k === faTop.canal}" class="${k === faTop.canal ? 'on' : ''}" data-fa-top-ch="${k}">${l}</button>`).join('')}</div>
       <div class="sm-seg fa-top-per">${FA_TOP_OPTS.map(([k, l]) => `<button class="${k === faTop.key ? 'on' : ''}" data-fa-top="${k}">${l}</button>`).join('')}</div>
       ${faTop.key === 'custom' ? `<div class="fa-top-fechas"><label>Desde<input type="date" id="faTopDesde" value="${d}" max="${bogISO(0)}"></label><label>Hasta<input type="date" id="faTopHasta" value="${h}" max="${bogISO(0)}"></label></div>` : ''}
       ${body}
     </div>`;
 }
 document.addEventListener('click', e => {
+  const c = e.target.closest('[data-fa-top-ch]');
+  if (c){ faTop.canal = c.getAttribute('data-fa-top-ch'); faTop.err = null; return faLoadTop(); }
   const b = e.target.closest('[data-fa-top]'); if (!b) return;
   faTop.key = b.getAttribute('data-fa-top'); faLoadTop();
 });

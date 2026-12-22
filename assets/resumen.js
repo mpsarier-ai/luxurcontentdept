@@ -6,7 +6,7 @@
 // pos_daily, online_daily y el catálogo de Shopify (app.catalog).
 import { app, supabase, escapeHtml, shortNameFa, findCatalogPhoto } from './core.js';
 import { smLoad } from './analytics.js';
-import { onCatalogLoaded, FA_TOP_OPTS, faTopRange, faFetchTop, faTopCached, fmtRango } from './fashionalytics.js';
+import { onCatalogLoaded, FA_TOP_OPTS, FA_TOP_CH, faTopDonde, faTopRange, faFetchTop, faTopRows, faTopNeedsFetch, fmtRango } from './fashionalytics.js';
 import { storeReady, visitasDelDia } from './tienda-stats.js';
 
 const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -160,22 +160,25 @@ function paint(){
 }
 
 
-// ── Top jeans con periodo, como Shopify (30 días sale del catálogo; lo demás de ShopifyQL) ──
-const rzTop = { key: 'd30', desde: null, hasta: null, loading: false, err: null };
+// ── Top jeans con periodo y canal, como Shopify (30 días de todos los canales sale del catálogo;
+//    lo demás, y cualquier canal suelto, de ShopifyQL vía top-ventas) ──
+const rzTop = { key: 'd30', canal: 'todos', desde: null, hasta: null, loading: false, err: null };
 const normT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 function topHtml(jeans, top30, u30){
   const [d, h] = faTopRange(rzTop.key, rzTop);
   let items;
-  if (rzTop.key === 'd30') items = top30.map(p => ({ p, titulo: p.title, u: u30(p), v: null }));
+  const todos = rzTop.canal === 'todos';
+  if (rzTop.key === 'd30' && todos) items = top30.map(p => ({ p, titulo: p.title, u: u30(p), v: null }));
   else {
     const byT = new Map(jeans.map(p => [normT(p.title), p]));
-    items = (faTopCached(d, h) || []).slice(0, 10).map(x => ({ p: byT.get(normT(x.titulo)) || null, titulo: x.titulo, u: x.unidades, v: x.ventas }));
+    items = faTopRows(d, h, rzTop.canal).slice(0, 10).map(x => ({ p: byT.get(normT(x.titulo)) || null, titulo: x.titulo, u: x.unidades, v: x.ventas }));
   }
   const tot = items.reduce((a, x) => a + x.u, 0);
-  const sub = rzTop.key === 'd30' ? 'Los que más se vendieron en 30 días' : `Los que más se vendieron · ${fmtRango(d, h)}`;
+  const donde = faTopDonde(rzTop.canal);
+  const sub = rzTop.key === 'd30' ? `Los que más se vendieron${donde} en 30 días` : `Los que más se vendieron${donde} · ${fmtRango(d, h)}`;
   const body = rzTop.loading ? '<div class="fa-empty">Consultando Shopify…</div>'
     : rzTop.err ? `<div class="fa-empty">No se pudo traer: ${escapeHtml(rzTop.err)}</div>`
-    : !items.length ? '<div class="fa-empty">No se vendieron jeans en ese periodo</div>'
+    : !items.length ? `<div class="fa-empty">No se vendieron jeans${donde} en ese periodo</div>`
     : items.map((x, i) => {
       const p = x.p, img = p ? (p.image || findCatalogPhoto(p.title, p.gid)) : findCatalogPhoto(x.titulo);
       const price = p ? (p.sizes || []).find(s => s.price)?.price : null;
@@ -186,6 +189,7 @@ function topHtml(jeans, top30, u30){
         <div class="nm">${escapeHtml(shortNameFa(x.titulo))}</div>
         <div class="rz-prod-f">${price ? `<span>${money(price)}</span>` : ''}<em><b>${x.u}</b> vendidos${x.v ? ` · ${mill(x.v)}` : ''}${p ? ` · ${Math.max(0, p.total || 0)} en stock` : ''}</em></div></div>`; }).join('');
   return `<div class="rz-sec rz-top-sec"><div class="rz-sec-h"><div><h3>Top jeans</h3><p>${sub}${items.length && !rzTop.loading ? ` · ${tot} uds` : ''}</p></div><button class="rz-all" data-rz-tab="jeans">Ver todos</button></div>
+      <div class="sm-seg rz-top-per rz-top-ch" role="tablist" aria-label="Canal">${FA_TOP_CH.map(([k, l]) => `<button role="tab" aria-selected="${k === rzTop.canal}" class="${k === rzTop.canal ? 'on' : ''}" data-rz-top-ch="${k}">${l}</button>`).join('')}</div>
       <div class="sm-seg rz-top-per">${FA_TOP_OPTS.map(([k, l]) => `<button class="${k === rzTop.key ? 'on' : ''}" data-rz-top="${k}">${l}</button>`).join('')}</div>
       ${rzTop.key === 'custom' ? `<div class="fa-top-fechas"><label>Desde<input type="date" id="rzTopDesde" value="${d}" max="${hoy()}"></label><label>Hasta<input type="date" id="rzTopHasta" value="${h}" max="${hoy()}"></label></div>` : ''}
       <div class="rz-tiles rz-prods">${body}</div>
@@ -193,7 +197,7 @@ function topHtml(jeans, top30, u30){
 }
 async function rzLoadTop(){
   const [d, h] = faTopRange(rzTop.key, rzTop);
-  if (rzTop.key !== 'd30' && !faTopCached(d, h)){
+  if (faTopNeedsFetch(rzTop.key, rzTop.canal, d, h)){
     rzTop.loading = true; rzTop.err = null; paint();
     try { await faFetchTop(d, h); } catch (e){ rzTop.err = e.message || String(e); }
     rzTop.loading = false;
@@ -201,6 +205,8 @@ async function rzLoadTop(){
   paint();
 }
 document.addEventListener('click', e => {
+  const c = e.target.closest('[data-rz-top-ch]');
+  if (c){ e.stopPropagation(); rzTop.canal = c.getAttribute('data-rz-top-ch'); rzTop.err = null; return rzLoadTop(); }
   const b = e.target.closest('[data-rz-top]'); if (!b) return;
   e.stopPropagation(); rzTop.key = b.getAttribute('data-rz-top'); rzTop.err = null; rzLoadTop();
 }, true);
