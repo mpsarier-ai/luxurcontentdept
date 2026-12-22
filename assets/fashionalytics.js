@@ -515,7 +515,10 @@ const topCache = {};
 export async function faFetchTop(d, h){
   const k = d + '|' + h; if (topCache[k]) return topCache[k];
   const { data: s } = await supabase.auth.getSession();
-  const r = await fetch(SUPABASE_URL + '/functions/v1/top-ventas', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify({ desde: d, hasta: h }) });
+  const call = (fn, body) => fetch(SUPABASE_URL + '/functions/v1/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify(body) });
+  let r = await call('top-ventas', { desde: d, hasta: h }).catch(() => null);
+  // Si top-ventas no responde, el total sigue saliendo de inv-shopify (sin reparto por canal)
+  if (!r || !r.ok) r = await call('inv-shopify', { action: 'top', desde: d, hasta: h });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'no se pudo consultar Shopify');
   return (topCache[k] = (j.rows || []).filter(x => /^JEAN[\s·\-]/i.test(String(x.titulo || '').trim())));
