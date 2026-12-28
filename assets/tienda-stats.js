@@ -21,8 +21,7 @@ document.addEventListener('change', e => {
     };
     // Tocar una fecha activa el rango solo, sin depender del chip
     stMode = 'custom';
-    document.querySelectorAll('.mk-tab[data-st]').forEach(t =>
-      t.classList.toggle('active', t.getAttribute('data-st') === 'custom'));
+    marcarPeriodo();
     renderStoreStats();
   }
 });
@@ -43,7 +42,7 @@ export async function loadStoreStats(){
 async function _loadStoreStats(){
   const kpis = document.getElementById('stKpis');
   if (!kpis) return;
-  const from = bogotaISO(-59);
+  const from = bogotaISO(-365);
   const [dyRes, evRes, posRes, onRes, setRes] = await Promise.all([
     supabase.from('store_daily').select('day,visitors').gte('day', from),
     supabase.from('store_events').select('local_day').eq('kind','entry').gte('local_day', from).limit(20000),
@@ -66,10 +65,18 @@ async function _loadStoreStats(){
   try {
     const code = setRes.data && setRes.data.aforo_code;
     if (code){
-      const { data: hist } = await supabase.rpc('pc_history', { p_code: code, p_days: 90 });
+      // Una fila por hora: con más de 1.000 horas Supabase corta las últimas, así que se pide por páginas
+      const hist = [];
+      for (let i = 0; ; i += 1000){
+        let q = supabase.rpc('pc_history', { p_code: code, p_days: 365 });
+        if (q.range) q = q.range(i, i + 999);
+        const { data } = await q;
+        hist.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
       const porDia = {};
       stHourly = {};
-      (hist || []).forEach(h => {
+      hist.forEach(h => {
         const bog = new Date(new Date(h.hour).getTime() - 5*3600*1000);
         const dia = bog.toISOString().slice(0,10);
         const hora = bog.getUTCHours();
@@ -88,9 +95,8 @@ async function _loadStoreStats(){
   renderStoreStats();
 }
 
-function renderStoreStats(){
-  const el = id => document.getElementById(id);
-  if (!el('stVisitas')) return;
+// Rango elegido arriba de los paneles de canal (Tienda, Online, WhatsApp, Falabella): es uno solo
+function rangoActual(){
   const today = bogotaISO(0);
   // Semana = la calendario (lunes a hoy) · Mes = lo que va del mes
   const bogNow = new Date(Date.now() - 5*60*60*1000);
@@ -98,6 +104,7 @@ function renderStoreStats(){
   const dia1 = today.slice(0, 8) + '01';
   const ranges = {
     hoy:    { from: today, label: 'hoy' },
+    ayer:   { from: bogotaISO(-1), to: bogotaISO(-1), label: 'ayer' },
     semana: { from: lunes, label: 'esta semana · desde el lunes' },
     mes:    { from: dia1,  label: 'lo que va del mes' },
     d7:     { from: bogotaISO(-6),  label: 'últimos 7 días' },
@@ -111,7 +118,34 @@ function renderStoreStats(){
     const from = f <= t ? f : t, to = f <= t ? t : f;
     r = { from, to: to > today ? today : to, label: `${rtFmtD(from)} – ${rtFmtD(to > today ? today : to)}` };
   }
-  const hasta = r.to || today;
+  return { desde: r.from, hasta: r.to || today, label: r.label };
+}
+export const periodoCanal = rangoActual;
+// Los paneles que dependen del periodo (assets/canal.js) se enteran cuando cambia
+const alCambiar = [];
+export const onPeriodo = fn => alCambiar.push(fn);
+function marcarPeriodo(){
+  document.querySelectorAll('.mk-tab[data-st]').forEach(t => t.classList.toggle('active', t.getAttribute('data-st') === stMode));
+  const box = document.getElementById('stRange'); if (box) box.hidden = stMode !== 'custom';
+  const bar = document.getElementById('stPeriod'), on = bar?.querySelector('.active');
+  if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 60;
+}
+// Elegir el periodo desde afuera: ('mes') o ('custom', desde, hasta)
+export function verPeriodo(modo, desde, hasta){
+  stMode = modo;
+  if (modo === 'custom'){
+    stCustom = { from: desde, to: hasta };
+    const f = document.getElementById('stFrom'), t = document.getElementById('stTo');
+    if (f) f.value = desde; if (t) t.value = hasta;
+  }
+  marcarPeriodo(); renderStoreStats();
+}
+
+function renderStoreStats(){
+  const el = id => document.getElementById(id);
+  if (!el('stVisitas')) return;
+  const { desde, hasta, label } = rangoActual(), r = { from: desde, label };
+  alCambiar.forEach(fn => { try { fn(); } catch (e) { console.warn('periodo', e); } });
 
   const diasVisita = Object.keys(stDaily).filter(d => d >= r.from && d <= hasta);
   const visitas = diasVisita.reduce((a,d) => a + stDaily[d], 0);
@@ -119,10 +153,14 @@ function renderStoreStats(){
   const ordenes = pos.reduce((a,p) => a + (p.orders||0), 0);
   const gross   = pos.reduce((a,p) => a + Number(p.gross||0), 0);
 
-  el('stVisitas').textContent = visitas.toLocaleString('es-CO');
-  el('stVisitasSub').textContent = r.label;
-  el('stVentas').textContent = gross > 0 ? fmtCOP(gross) : (stPos.length ? '$0' : '—');
-  el('stVentasSub').textContent = stPos.length ? `${ordenes} venta${ordenes===1?'':'s'} en el POS` : 'esperando datos de Shopify';
+  // Un periodo pasado sin ningún día contado no tuvo 0 personas: no hay dato
+  const sinConteo = !diasVisita.length && hasta < bogotaISO(0);
+  el('stVisitas').textContent = sinConteo ? '—' : visitas.toLocaleString('es-CO');
+  el('stVisitasSub').textContent = r.label + (sinConteo ? ' · sin conteo de personas' : '');
+  // Antes del primer día guardado no hay dato: se dice, no se muestra $0
+  const primerPos = stPos.reduce((a, p) => !a || p.day < a ? p.day : a, ''), sinPos = stPos.length > 0 && hasta < primerPos;
+  el('stVentas').textContent = gross > 0 ? fmtCOP(gross) : (stPos.length && !sinPos ? '$0' : '—');
+  el('stVentasSub').textContent = sinPos ? `hay datos desde el ${rtFmtD(primerPos)}` : stPos.length ? `${ordenes} venta${ordenes===1?'':'s'} en el POS` : 'esperando datos de Shopify';
   // Conversión honesta: solo cuentan los días que tienen AMBOS datos
   // (si faltan conteos, dividir todas las ventas entre pocas visitas infla el %)
   const setConteo = new Set(diasVisita);
@@ -140,9 +178,10 @@ function renderStoreStats(){
   const onOrd = on.reduce((a,p) => a + (p.orders||0), 0);
   const onGross = on.reduce((a,p) => a + Number(p.gross||0), 0);
   const onUnits = on.reduce((a,p) => a + (p.units||0), 0);
-  const hayOnline = stOnline.length > 0;
+  const primerOn = stOnline.reduce((a, p) => !a || p.day < a ? p.day : a, '');
+  const hayOnline = stOnline.length > 0 && hasta >= primerOn;
   el('onOrdenes').textContent = hayOnline ? onOrd.toLocaleString('es-CO') : '—';
-  el('onOrdenesSub').textContent = hayOnline ? `${r.label} · ${onUnits} unidad${onUnits===1?'':'es'}` : 'esperando datos de Shopify';
+  el('onOrdenesSub').textContent = hayOnline ? `${r.label} · ${onUnits} unidad${onUnits===1?'':'es'}` : primerOn ? `hay datos desde el ${rtFmtD(primerOn)}` : 'esperando datos de Shopify';
   el('onGross').textContent = hayOnline ? (onGross > 0 ? fmtCOP(onGross) : '$0') : '—';
   el('onGrossSub').textContent = hayOnline ? r.label : '';
   el('onTicket').textContent = onOrd > 0 ? fmtCOP(onGross / onOrd) : '—';
@@ -420,9 +459,8 @@ document.addEventListener('click', e => {
   const st = e.target.closest('.mk-tab[data-st]');
   if (st){
     stMode = st.getAttribute('data-st');
-    const rangeBox = document.getElementById('stRange');
-    if (rangeBox){
-      rangeBox.hidden = (stMode !== 'custom');
+    marcarPeriodo();
+    if (document.getElementById('stRange')){
       if (stMode === 'custom'){
         const today = bogotaISO(0);
         const f = document.getElementById('stFrom'), t = document.getElementById('stTo');
@@ -431,7 +469,6 @@ document.addEventListener('click', e => {
         stCustom = { from: f ? f.value : '', to: t ? t.value : '' };
       }
     }
-    document.querySelectorAll('.mk-tab[data-st]').forEach(t => t.classList.toggle('active', t === st));
     renderStoreStats();
     return;
   }
