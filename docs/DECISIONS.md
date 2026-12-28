@@ -6,6 +6,20 @@ la vieja.
 
 ---
 
+## 2026-12 · Resumen matutino dentro de Ops
+
+**Decisión.** El resumen de las 5 am deja de ser un archivo suelto y vive en `#matutino`, con las
+tarjetas de Analytics. Las cifras se calculan en vivo en la app, sobre días cerrados; la tarea de
+Claude solo escribe la lectura (titular, 3 decisiones, agenda, correo) en `resumen_matutino`.
+
+**Por qué.** Si la tarea falla un día, las cifras igual están y la pantalla lo dice. Y una cifra
+nunca puede decir algo distinto en el resumen y en Analytics, porque sale del mismo sitio.
+
+**Quién lo ve.** Trae agenda y correo de MP: permiso nuevo `resumen`, aplicado por RLS y no solo
+escondiendo el botón.
+
+**Descartado.** Guardar también las cifras en la tabla (dos verdades) y un endpoint propio.
+
 ## 2026-12 · Inventario con el modelo de Isa: tienda y bodega, cada una su libro
 
 **Contexto.** Ops llevaba la casa como libro mayor y calculaba la tienda como Shopify Medellín −

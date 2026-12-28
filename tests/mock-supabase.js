@@ -5,7 +5,7 @@
 // Filosofía: nunca falla, siempre devuelve { data, error: null }. Las semillas de abajo
 // cubren lo mínimo para que cada sección renderice su estado "con datos" y no el vacío.
 (function () {
-  const ME = { email: 'mpsarier@gmail.com', name: 'Paulina', role: 'lead', color: '#C9868E', focus: null, can_approve: true, aliases: [], perms: ['approve', 'launches', 'payments', 'collection', 'admin', 'caja'], active: true };
+  const ME = { email: 'mpsarier@gmail.com', name: 'Paulina', role: 'lead', color: '#C9868E', focus: null, can_approve: true, aliases: [], perms: ['approve', 'launches', 'payments', 'collection', 'admin', 'caja', 'resumen'], active: true };
   const TEAM = [
     ME,
     { email: 'isabellasalazara13@gmail.com', name: 'Isa', role: 'designer', color: '#5a7a4f', focus: null, can_approve: false, aliases: ['isasazar@hotmail.com'], perms: ['launches', 'payments', 'collection'], active: true },
@@ -56,6 +56,7 @@
       { order_name: '#9002', order_created_at: iso(new Date(today - 1 * 864e5)) + 'T10:00:00Z', customer_name: null, city: 'Medellín', shipping_method: 'Mensajero local', is_local: true, financial_status: 'PAID', fulfillment_status: 'UNFULFILLED', fulfilled_at: null, tracking_number: null, carrier: null, step: 0, status_label: 'Sin despachar', last_event_at: null, eta: null, delivered_at: null, incidence: false, incidence_type: null, events: [], source: 'shopify', items: [{ title: PRODUCT.title, size: 'S', qty: 2, image: null }], resolved_note: null, resolved_at: null, updated_at: new Date().toISOString() },
     ],
     launches: [{ id: 'l1', pipeline_id: null, product_gid: PRODUCT.gid, name: 'Wide Leg Dirty Azul', photo_url: null, launch_date: iso(new Date(today.getTime() + 5 * 864e5)), arrival_date: iso(today), qty: 60, status: 'planeado', notes: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }],
+    resumen_matutino: [{ dia: iso(today), lectura: { titular: 'Titular de prueba con **70 %**', decisiones: [{ titulo: 'Decisión uno', porque: 'Porque **sí**', ir: 'marketing' }, { titulo: 'Decisión dos', porque: 'Motivo', ir: 'bodega' }, { titulo: 'Decisión tres', porque: 'Motivo', ir: 'envios' }], agenda: [{ hora: '10 am', titulo: 'Reunión de prueba', nota: '' }], atencion: [], resuelto: [] }, lectura_at: new Date().toISOString() }],
     launch_ads: [{ id: 'a1', launch_id: 'l1', concept: 'Fit en movimiento', format: 'Reel', creative_by: 'isabellasalazara13@gmail.com', creative_done: false, creative_done_at: null, upload_by: 'faristizabalh@gmail.com', upload_done: false, upload_done_at: null, budget_cop: 300000, start_date: null, notes: '', position: 0, created_at: new Date().toISOString() }],
     launch_tasks: [{ id: 't1', launch_id: 'l1', category: 'fotos', title: 'Sesión de fotos', assignee: ME.email, due_date: iso(today), done: false, done_at: null, notes: '', position: 0, created_at: new Date().toISOString() }],
     plan_actions: [{ id: 'pa1', month: 'dic', channel: 'tienda', goal_m: 120, objective: 'Meta de diciembre', actions: 'Activar vitrina', milestones: '', kpi: 'Ventas', owner_role: 'lead', owner: ME.email, due_date: iso(today), status: 'en curso', created_at: new Date().toISOString() }],
