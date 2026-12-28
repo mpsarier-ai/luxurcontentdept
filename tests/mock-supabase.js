@@ -17,6 +17,11 @@
   const CAL = { id: 'semana-test', week_number: 50, start_date: iso(mon), end_date: iso(sun), status: 'active', featured_products: [], shopify_data: null, closed_at: null };
   const PRODUCT = { gid: 'gid://shopify/Product/1', title: 'JEAN WIDE LEG FIT Dirty Azul', handle: 'jean-wide-leg-dirty-azul', total: 12, createdAt: '2026-11-20T00:00:00Z', publishedAt: '2026-11-20T00:00:00Z', image: null, sizes: [{ size: 'S', available: 4, price: 219000, units30d: 3 }, { size: 'M', available: 8, price: 219000, units30d: 5 }], units30d: 8, units7d: 2, sales7d: 438000, sales30d: 1752000 };
 
+  // Mes pasado completo y lo que va de este, para los selectores de mes y día de Analytics (fechas de Bogotá)
+  const bog = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10), masD = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const DIAS = []; for (let d = masD(bog.slice(0, 7) + '-01', -1).slice(0, 7) + '-01'; d < bog; d = masD(d, 1)) DIAS.push(d);
+  const VENTAS = DIAS.flatMap((day, i) => [['tienda', 9 + i % 7, 2.1], ['online', 6 + i % 5, 1.5], ['whatsapp', 1 + i % 3, .4]].map(([channel, orders, m]) => ({ day, channel, orders, units: orders + 1, net: Math.round((m + (i % 7) * .35) * 1e6), updated_at: new Date().toISOString() })));
+  const METAS = DIAS.flatMap((day, i) => [['tienda', 2.8], ['online', 2], ['whatsapp', .6]].map(([channel, m]) => ({ day, channel, amount: m * 1e6, event: null, mult: 1, source: 'model' })));
   const SEED = {
     team_members: TEAM,
     calendars: [CAL],
@@ -60,8 +65,8 @@
     launch_tasks: [{ id: 't1', launch_id: 'l1', category: 'fotos', title: 'Sesión de fotos', assignee: ME.email, due_date: iso(today), done: false, done_at: null, notes: '', position: 0, created_at: new Date().toISOString() }],
     plan_actions: [{ id: 'pa1', month: 'dic', channel: 'tienda', goal_m: 120, objective: 'Meta de diciembre', actions: 'Activar vitrina', milestones: '', kpi: 'Ventas', owner_role: 'lead', owner: ME.email, due_date: iso(today), status: 'en curso', created_at: new Date().toISOString() }],
     avisame_requests: [], product_intent: [], store_funnel_daily: [], store_searches: [],
-    sales_channel_daily: [{ day: iso(today), channel: 'tienda', orders: 3, net: 600000, units: 3, updated_at: new Date().toISOString() }],
-    budget_daily: [{ day: iso(today), channel: 'tienda', amount: 800000, event: null, mult: 1, source: 'model' }],
+    sales_channel_daily: [...VENTAS, { day: iso(today), channel: 'tienda', orders: 3, net: 600000, units: 3, updated_at: new Date().toISOString() }],
+    budget_daily: [{ day: iso(today), channel: 'tienda', amount: 800000, event: null, mult: 1, source: 'model' }, ...METAS],
     pos_daily: [{ day: iso(today), orders: 3, gross: 657000, units: 3, updated_at: new Date().toISOString() }],
     online_daily: [{ day: iso(today), orders: 2, gross: 438000, units: 2, sessions: 120, updated_at: new Date().toISOString() }],
     store_daily: [{ day: iso(today), visitors: 25, updated_at: new Date().toISOString() }], store_events: [], store_settings: [{ id: 1, store_name: 'LUXUR', counter_token: 't', aforo_code: 'x' }],

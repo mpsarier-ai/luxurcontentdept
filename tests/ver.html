@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Vista de prueba</title>
+<script src="/tests/mock-supabase.js"></script>
+<script>
+// TEMPORAL: abre la app con datos inventados para revisar cómo se ve. No va a main.
+const f0 = window.fetch.bind(window);
+const N = ['JEAN SCULPTED FIT STUDDED NEGRO','JEAN DESERVE LESS STRAIGHT RELAXED FIT AZUL MEDIO','JEAN RECTO PINK STARS RELAXED FIT RETRO AZUL','JEAN EXTRA LOW STRAIGHT FIT VELVET CAFÉ','TANK TOP BRILLOS NEGRO LARGO','JEAN LOW WIDE FIT TIRO BAJO ANCHO FULLY BLUSH ROSADO','TANK TOP MARTINI BLANCO'];
+window.fetch = (u, o) => /top-ventas/.test(u) ? Promise.resolve(new Response(JSON.stringify({ rows: N.map((t, i) => ({ titulo: t, unidades: 40 - i * 5, ventas: 7e6 - i * 9e5, canales: { tienda: { u: 24 - i * 3, v: 4.2e6 - i * 5e5 }, online: { u: 12 - i, v: 2.2e6 - i * 2e5 }, whatsapp: { u: 4 - i, v: 6e5 } } })) }), { status: 200 })) : f0(u, o);
+fetch('/index.html').then(r => r.text()).then(h => { document.open(); document.write(h.replace('<head>', '<head><base href="/">')); document.close(); location.hash = 'fashionalytics'; });
+</script>

@@ -510,29 +510,41 @@ export function faTopRange(k, custom = faTop){
   if (k === 'custom') return [custom.desde || bogISO(-6), custom.hasta || t];
   return [bogISO(-29), t];
 }
-// Jeans más vendidos entre dos fechas (lo comparten este panel y el resumen). Se guarda en memoria.
+// Más vendidos entre dos fechas (lo comparten este panel, el resumen y los paneles de canal). Se
+// guarda en memoria con todos los productos; si el periodo llega a hoy, se vuelve a pedir a los 10 min.
 const topCache = {};
-export async function faFetchTop(d, h){
-  const k = d + '|' + h; if (topCache[k]) return topCache[k];
+const esJean = x => /^JEAN[\s·\-]/i.test(String(x.titulo || '').trim());
+const topVigente = (d, h) => { const c = topCache[d + '|' + h]; return !!c && (h < bogISO(0) || Date.now() - c.at < 600_000); };
+async function fetchVentas(d, h){
+  const k = d + '|' + h; if (topVigente(d, h)) return topCache[k];
   const { data: s } = await supabase.auth.getSession();
   const call = (fn, body) => fetch(SUPABASE_URL + '/functions/v1/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (s?.session?.access_token || '') }, body: JSON.stringify(body) });
+  let porCanal = true;
   let r = await call('top-ventas', { desde: d, hasta: h }).catch(() => null);
   // Si top-ventas no responde, el total sigue saliendo de inv-shopify (sin reparto por canal)
-  if (!r || !r.ok) r = await call('inv-shopify', { action: 'top', desde: d, hasta: h });
+  if (!r || !r.ok){ porCanal = false; r = await call('inv-shopify', { action: 'top', desde: d, hasta: h }); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'no se pudo consultar Shopify');
-  return (topCache[k] = (j.rows || []).filter(x => /^JEAN[\s·\-]/i.test(String(x.titulo || '').trim())));
+  return (topCache[k] = { rows: j.rows || [], porCanal, at: Date.now() });
 }
-export const faTopCached = (d, h) => topCache[d + '|' + h];
+export async function faFetchTop(d, h){ return (await fetchVentas(d, h)).rows.filter(esJean); }
+export const faTopCached = (d, h) => topCache[d + '|' + h]?.rows.filter(esJean);
+// Todos los productos (jeans, tops, bodys…) que vendió un canal entre dos fechas, por unidades
+export async function faFetchCanal(d, h, canal){
+  const c = await fetchVentas(d, h);
+  if (!c.porCanal){ delete topCache[d + '|' + h]; throw new Error('Shopify no respondió por canal, intenta de nuevo'); }
+  return deCanal(c.rows, canal);
+}
+const deCanal = (rows, canal) => rows.map(x => ({ titulo: x.titulo, unidades: x.canales?.[canal]?.u || 0, ventas: x.canales?.[canal]?.v || 0 }))
+  .filter(x => x.unidades > 0).sort((a, b) => b.unidades - a.unidades || b.ventas - a.ventas);
 // Filas de un periodo ya consultado, para todos los canales o uno solo (ordenadas por unidades)
 export function faTopRows(d, h, canal = 'todos'){
   const rows = faTopCached(d, h) || [];
   if (canal === 'todos') return rows;
-  return rows.map(x => ({ titulo: x.titulo, unidades: x.canales?.[canal]?.u || 0, ventas: x.canales?.[canal]?.v || 0 }))
-    .filter(x => x.unidades > 0).sort((a, b) => b.unidades - a.unidades);
+  return deCanal(rows, canal);
 }
 // ¿Hace falta ir a Shopify? "30 días" de todos los canales sale del catálogo
-export const faTopNeedsFetch = (key, canal, d, h) => !(key === 'd30' && canal === 'todos') && !faTopCached(d, h);
+export const faTopNeedsFetch = (key, canal, d, h) => !(key === 'd30' && canal === 'todos') && !topVigente(d, h);
 async function faLoadTop(){
   const [d, h] = faTopRange(faTop.key);
   if (!faTopNeedsFetch(faTop.key, faTop.canal, d, h)) return renderProductStatus();

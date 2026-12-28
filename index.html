@@ -222,6 +222,8 @@
       <button class="on" data-tab="semaforo">Semáforo</button>
       <button data-tab="tienda">Tienda</button>
       <button data-tab="online">Online</button>
+      <button data-tab="whatsapp">WhatsApp</button>
+      <button data-tab="falabella">Falabella</button>
       <button data-tab="demanda">Demanda</button>
       <button data-tab="jeans">Jeans</button>
     </div>
@@ -237,9 +239,11 @@
       <div class="rail-hint" id="smFoot">Venta neta sin IVA contra el presupuesto diario. Toca un día para ver cada canal.</div>
       <div class="need-sheet" id="smSheet"><div class="bg" data-sm-close></div><div class="pn" id="smSheetBody"></div></div>
     </div>
-    <div data-panel="an:tienda" hidden>
+    <!-- Periodo de los paneles por canal: uno solo para Tienda, Online, WhatsApp y Falabella -->
+    <div id="anPeriodo" hidden>
     <div class="mk-tabs" id="stPeriod">
       <button class="mk-tab active" data-st="hoy">Hoy</button>
+      <button class="mk-tab" data-st="ayer">Ayer</button>
       <button class="mk-tab" data-st="semana">Semana</button>
       <button class="mk-tab" data-st="mes">Mes</button>
       <button class="mk-tab" data-st="d7">7 días</button>
@@ -252,6 +256,8 @@
       <label>Desde<input type="date" id="stFrom"></label>
       <label>Hasta<input type="date" id="stTo"></label>
     </div>
+    </div>
+    <div data-panel="an:tienda" hidden>
     <div class="pn-grid" id="stKpis">
       <div class="rz-card pn-hero rosa"><div class="rz-k">Personas que entraron</div>
         <span class="rz-dot huge" id="stVisitas">—</span><div class="rz-sub" id="stVisitasSub"></div></div>
@@ -272,7 +278,6 @@
 
     </div>
     <div data-panel="an:online" hidden>
-    <p class="pn-intro">Canal Online Store, últimos 30 días contra los 30 anteriores</p>
     <div class="pn-grid" id="onKpis">
       <div class="rz-card rz-grad proj pn-hero"><div class="rz-k">Ventas online</div>
         <span class="rz-dot huge" id="onOrdenes">—</span><div class="rz-sub" id="onOrdenesSub"></div></div>
@@ -284,6 +289,21 @@
         <span class="rz-dot big" id="onTicket">—</span><div class="rz-sub" id="onTicketSub"></div></div>
     </div>
 
+    </div>
+    <div data-panel="an:whatsapp" data-panel-also="an:falabella" hidden>
+    <div class="pn-grid">
+      <div class="rz-card pn-hero rosa"><div class="rz-k">Ventas netas</div>
+        <span class="rz-dot huge" id="caNet">—</span><div class="rz-sub" id="caNetSub"></div></div>
+      <div class="rz-card pn-c4"><div class="rz-k">Pedidos</div>
+        <span class="rz-dot big" id="caPed">—</span><div class="rz-sub" id="caPedSub"></div></div>
+      <div class="rz-card pn-c3"><div class="rz-k">Ticket promedio</div>
+        <span class="rz-dot big" id="caTick">—</span><div class="rz-sub" id="caTickSub"></div></div>
+    </div>
+    </div>
+    <!-- Lo más vendido del canal abierto (assets/canal.js) -->
+    <div class="ct-top" id="anTop">
+      <div class="rz-sec-h"><div><h3 id="anTopT">Lo más vendido</h3><p id="anTopSub"></p></div></div>
+      <div id="anTopList"></div>
     </div>
     <div data-panel="an:demanda" hidden>
     <p class="pn-intro"><span id="avisameMeta">—</span></p>

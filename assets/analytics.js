@@ -106,17 +106,22 @@ export function smSummary(data, ch, today){
 }
 const SM_LBL = { ok: 'Cumplido', warn: 'Casi', bad: 'No cumplido', sin: 'Sin meta' };
 
+// Abrir el semáforo en un mes (el resumen lo usa al ver meses anteriores)
+export function smVerMes(month){ if (month && month !== smMonth){ smMonth = month; return renderSemaforo(); } }
 export async function renderSemaforo(force){
   const cards = document.getElementById('smCards'), cal = document.getElementById('smCal');
   if (!cards || !cal) return;
   const today = smToday();
   if (!smMonth) smMonth = today.slice(0, 7);
   if (!smRange){
+    // Desde el primer mes con ventas (haya o no presupuesto) hasta el último con presupuesto
+    const cur = today.slice(0, 7);
     const [a, b] = await Promise.all([
-      supabase.from('budget_daily').select('day').order('day', { ascending: true }).limit(1).maybeSingle(),
+      supabase.from('sales_channel_daily').select('day').order('day', { ascending: true }).limit(1).maybeSingle(),
       supabase.from('budget_daily').select('day').order('day', { ascending: false }).limit(1).maybeSingle(),
     ]);
-    smRange = [a.data?.day?.slice(0, 7) || smMonth, b.data?.day?.slice(0, 7) || smMonth];
+    const fin = b.data?.day?.slice(0, 7) || cur;
+    smRange = [a.data?.day?.slice(0, 7) || cur, fin > cur ? fin : cur];
   }
   const seg = document.getElementById('smSeg');
   seg.innerHTML = SM_CH.map(([c, l]) => `<button role="tab" aria-selected="${c === smCh}" class="${c === smCh ? 'on' : ''}" data-sm-ch="${c}">${l}</button>`).join('');
@@ -183,7 +188,7 @@ export async function renderSemaforo(force){
         <span class="gu">${S.daysRest} días con presupuesto, en promedio ${smMill(S.goalMonth / (S.daysRest || 1))} por día.</span></div>`);
     }
   } else {
-    out.push(`<div class="sm-card"><span class="mn"><span>${mesL}</span></span><span class="gu">Este mes no tiene presupuesto cargado${smCh === 'total' ? '' : ' para ' + chL}.</span></div>`);
+    out.push(`<div class="sm-card"><span class="mn"><span>${isPast ? 'Cierre de ' : ''}${mesL}</span></span>${S.soldAll ? `<span class="gp">${smMill(S.soldAll)}</span>` : ''}<span class="gu">${S.soldAll ? 'vendido. ' : ''}Este mes no tiene presupuesto cargado${smCh === 'total' ? '' : ' para ' + chL}.</span></div>`);
   }
   cards.innerHTML = out.join('');
   smRenderPace(data, today);
@@ -229,7 +234,7 @@ function smRenderPace(data, today){
   const last = real[real.length - 1], li = real.length - 1;
   const atToday = last ? pts[li].cg : 0, pct = atToday ? Math.round(last.cs / atToday * 100) : null;
   el.innerHTML = `<div class="sm-pace-h"><div><div class="rz-k">Cómo va el mes${smCh === 'total' ? '' : ' · ' + (SM_CHN[smCh] || smCh)}</div>
-      <div class="sm-pace-n"><span class="rz-dot">${smMill(cs)}</span><span>de ${smMill(goalMonth)}</span></div></div>
+      <div class="sm-pace-n"><span class="rz-dot">${smMill(cs)}</span><span>${goalMonth ? `de ${smMill(goalMonth)}` : 'sin presupuesto'}</span></div></div>
       ${pct != null ? `<span class="rz-tag ${smState(atToday, last.cs) === 'ok' ? 'ok' : smState(atToday, last.cs) === 'warn' ? 'warn' : 'bad'}">${pct} % de lo que debía llevar</span>` : ''}</div>
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="sm-pace-svg" role="img" aria-label="Venta acumulada contra presupuesto acumulado">
       <line x1="0" x2="${W}" y1="${base}" y2="${base}" class="ax"/>

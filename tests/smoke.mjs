@@ -24,7 +24,7 @@ const PAGES = [
   { url: '/index.html', name: 'Inicio (hub)', ready: () => document.getElementById('hubGreeting')?.textContent.trim().length > 0 && !document.getElementById('loginOverlay')?.classList.contains('show') },
   { url: '/index.html#marketing', name: 'Marketing', ready: () => !document.getElementById('hubMarketing')?.hidden && (document.getElementById('tdCard')?.textContent || '').trim().length > 0 && !!document.getElementById('launchSheet') },
   { url: '/index.html#produccion', name: 'Producción', ready: () => !document.getElementById('hubProduccion')?.hidden && (document.getElementById('inHero')?.textContent || '').trim().length > 0 && document.querySelectorAll('#inItems .inc').length > 0 && !/Cargando/.test(document.getElementById('sbHero')?.textContent || 'Cargando') },
-  { url: '/index.html#fashionalytics', name: 'Analytics', ready: () => !document.getElementById('hubFashionalytics')?.hidden && document.querySelectorAll('#anResumen .rz-tile').length === 4 && !!document.querySelector('#anResumen .rz-head .rz-strip .d') && document.querySelectorAll('#smCards .sm-card').length > 0 && document.querySelectorAll('#prodStatus .fj-g').length > 1 && document.querySelectorAll('#prodStatus .fj-card').length > 0 && !!document.getElementById('stKpis') },
+  { url: '/index.html#fashionalytics', name: 'Analytics', ready: () => !document.getElementById('hubFashionalytics')?.hidden && document.querySelectorAll('#anResumen .rz-tile').length === 4 && !!document.querySelector('#anResumen .rz-head .rz-strip .d') && document.querySelectorAll('#smCards .sm-card').length > 0 && document.querySelectorAll('#prodStatus .fj-g').length > 1 && document.querySelectorAll('#prodStatus .fj-card').length > 0 && !!document.getElementById('stKpis'), act: analyticsActs },
   { url: '/index.html#bodega', name: 'Inventario', ready: () => !document.getElementById('hubBodega')?.hidden && document.querySelectorAll('#ivTienda .ivc').length > 0 && !/Cargando/.test(document.getElementById('ivHero')?.textContent || 'Cargando') && document.querySelectorAll('#ivRevisar .ivo').length > 0 && document.querySelectorAll('#ivSubir .ivr').length > 0 && document.querySelectorAll('#ivMovs .ivm').length > 0 },
   { url: '/index.html#tienda', name: 'Tienda (caja y pendientes)', ready: () => !document.getElementById('hubTienda')?.hidden && !/Cargando/.test(document.getElementById('cjHero')?.textContent || 'Cargando') && document.querySelectorAll('#cjPend .ivm').length > 0 && /\$/.test(document.getElementById('cjCaja')?.textContent || '') && !!document.getElementById('cjDia') },
   { url: '/index.html#envios', name: 'Envíos', ready: () => !document.getElementById('hubEnvios')?.hidden && (document.getElementById('envHero')?.textContent || '').trim().length > 0 && document.querySelectorAll('#envList .shp').length > 0 },
@@ -34,6 +34,28 @@ const PAGES = [
   { url: '/supplier.html', name: 'Portal proveedor (sin token)', ready: () => document.body.textContent.trim().length > 0 },
   { url: '/tienda.html', name: 'Tienda', ready: () => document.body.textContent.trim().length > 0 },
 ];
+
+// Analytics: ver otro mes, otro día y lo más vendido al entrar a cada canal
+async function analyticsActs(page) {
+  const txt = (sel) => page.locator(sel).first().innerText();
+  const espera = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
+  const mes = await txt('#anResumen .rz-head .rz-pick');
+  await page.click('[data-rz-mes][aria-label="Mes anterior"]');
+  await espera(() => /Cerró en/.test(document.querySelector('#anResumen .rz-h')?.textContent || ''));
+  if (await txt('#anResumen .rz-head .rz-pick') === mes) throw new Error('el mes no cambió');
+  await page.click('#anResumen .rz-tile[data-rz-tab="tienda"]');
+  await espera(() => document.querySelectorAll('#anTopList li').length === 2 && document.querySelector('[data-st="custom"]').classList.contains('active'));
+  await page.click('[data-rz-back]');
+  await page.click('[data-rz-mes][aria-label="Mes siguiente"]');
+  await espera(() => /Vamos en|Llevamos/.test(document.querySelector('#anResumen .rz-h')?.textContent || ''));
+  await page.click('[data-rz-dia][aria-label="Día anterior"]');
+  await espera(() => document.querySelector('#anResumen .rz-today .rz-pick')?.textContent.trim() === 'Ayer');
+  for (const [c, n] of [['online', 1], ['whatsapp', 1], ['falabella', 0]]) {
+    await page.click(`#anResumen .rz-tile[data-rz-tab="${c}"]`);
+    await espera(([k]) => !/Consultando/.test(document.getElementById('anTopList').textContent) && document.querySelectorAll('#anTopList li').length === k, [n]);
+    await page.click('[data-rz-back]');
+  }
+}
 
 // Ruido que no es culpa de la app: red bloqueada, fuentes, CDNs, Capacitor fuera del iPhone.
 const IGNORE = [
@@ -72,6 +94,10 @@ async function main() {
   await ctx.route(/esm\.sh\/@supabase\/supabase-js/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: 'export function createClient(){ return window.__mockSupabase; }' }));
   await ctx.route(/esm\.sh\/@capacitor/, (route) => route.abort());
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+  await ctx.route(/functions\/v1\/top-ventas/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: JSON.stringify({ rows: [
+    { titulo: 'JEAN WIDE LEG FIT Dirty Azul', unidades: 9, ventas: 1656302, canales: { tienda: { u: 6, v: 1104201 }, online: { u: 3, v: 552101 } } },
+    { titulo: 'TANK TOP WASHED GRIS', unidades: 3, ventas: 199159, canales: { tienda: { u: 2, v: 132773 }, whatsapp: { u: 1, v: 66386 } } },
+  ] }) }));
 
   let failed = 0;
   for (const pg of PAGES) {
@@ -83,6 +109,7 @@ async function main() {
     try {
       await page.goto(`http://127.0.0.1:${PORT}${pg.url}`, { waitUntil: 'load', timeout: 20000 });
       await page.waitForFunction(pg.ready, null, { timeout: 12000 });
+      if (pg.act) await pg.act(page);
       ready = true;
     } catch (e) { why = e.message.split('\n')[0]; }
     const cdnDown = logs.some(l => /cdn\.jsdelivr.*(ERR_|Failed)/i.test(l) || /Failed to fetch dynamically imported module/i.test(l)) || errors.some(e => /Failed to fetch dynamically imported module|importmap|three/i.test(e));

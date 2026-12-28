@@ -1810,3 +1810,34 @@ body:has(.need-sheet.on) .hub-tabbar{visibility:hidden}
 .fj-fechas span{background:var(--cream);border-radius:12px;padding:7px 10px;display:flex;flex-direction:column;gap:1px;line-height:1.3}
 .fj-fechas i{font-style:normal;font-size:10px;color:var(--grey);font-weight:500}
 .fj-fechas small{color:var(--grey);font-size:10.5px}
+
+/* ═══ Analytics · moverse entre meses y días, y lo más vendido por canal (assets/canal.js) ═══ */
+.rz-nav{display:flex;align-items:center;gap:2px;margin:-8px 0 0 -12px;position:relative;z-index:1}
+.rz-nav button{width:40px;height:44px;flex:none;border:none;background:none;color:inherit;font-family:'Poppins',sans-serif;font-size:20px;line-height:1;cursor:pointer;padding:0}
+.rz-nav button:disabled{opacity:.25;cursor:default}
+.rz-pick{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;background:rgba(0,0,0,.05);font-family:'Poppins',sans-serif;font-size:12.5px;font-weight:500;color:var(--black);white-space:nowrap}
+.rz-pick::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.6}
+.rz-pick select,.rz-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:none;font-size:16px;-webkit-appearance:none;appearance:none}
+.rz-pick input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.rz-pick:focus-within,.rz-nav button:focus-visible{outline:2px solid var(--black);outline-offset:1px}
+.rz-today .rz-nav{align-self:stretch;justify-content:space-between;margin:-10px -14px 0}
+.rz-today .rz-pick{background:rgba(255,255,255,.28);color:#fff}
+.rz-today .rz-ring-n{top:0;bottom:0;display:flex;align-items:center;justify-content:center}
+.rz-aro{position:relative}
+.rz-store .rz-dot.big small{font-size:.5em;margin-left:3px}
+.rz-store .rz-mini{gap:6px}
+#anPeriodo[hidden]{display:none}
+.ct-top{display:none;margin:4px 0 18px}
+#hubFashionalytics.an-canal .ct-top{display:block}
+.ct-list{list-style:none;margin:0;padding:6px 16px}
+.ct-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(0,0,0,.06)}
+.ct-list li:first-child{border-top:none}
+.ct-list .n{width:18px;flex:none;font-size:12px;color:var(--grey);text-align:right;font-variant-numeric:tabular-nums}
+.ct-list img,.ct-list .ph{width:46px;height:60px;border-radius:12px;object-fit:cover;background:var(--cream-dark);flex:none}
+.ct-list .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.ct-list .t b{font-family:'Poppins',sans-serif;font-weight:500;font-size:13px;line-height:1.3}
+.ct-list .bar{height:5px;border-radius:999px;background:rgba(0,0,0,.06);overflow:hidden}
+.ct-list .bar i{display:block;height:100%;border-radius:999px;background:var(--rosa-deep)}
+.ct-list small{font-size:11.5px;color:var(--grey)}.ct-list small em{font-style:normal;color:var(--red-out);font-weight:500}
+.ct-list .u{flex:none;min-width:54px;text-align:right;display:flex;flex-direction:column}
+.ct-list .u b{font-family:'Poppins',sans-serif;font-weight:400;font-size:22px;letter-spacing:-.02em;line-height:1.1}
