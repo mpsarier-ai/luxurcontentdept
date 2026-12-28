@@ -127,6 +127,8 @@ export const onPeriodo = fn => alCambiar.push(fn);
 function marcarPeriodo(){
   document.querySelectorAll('.mk-tab[data-st]').forEach(t => t.classList.toggle('active', t.getAttribute('data-st') === stMode));
   const box = document.getElementById('stRange'); if (box) box.hidden = stMode !== 'custom';
+  const bar = document.getElementById('stPeriod'), on = bar?.querySelector('.active');
+  if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 60;
 }
 // Elegir el periodo desde afuera: ('mes') o ('custom', desde, hasta)
 export function verPeriodo(modo, desde, hasta){
@@ -151,8 +153,10 @@ function renderStoreStats(){
   const ordenes = pos.reduce((a,p) => a + (p.orders||0), 0);
   const gross   = pos.reduce((a,p) => a + Number(p.gross||0), 0);
 
-  el('stVisitas').textContent = visitas.toLocaleString('es-CO');
-  el('stVisitasSub').textContent = r.label;
+  // Un periodo pasado sin ningún día contado no tuvo 0 personas: no hay dato
+  const sinConteo = !diasVisita.length && hasta < bogotaISO(0);
+  el('stVisitas').textContent = sinConteo ? '—' : visitas.toLocaleString('es-CO');
+  el('stVisitasSub').textContent = r.label + (sinConteo ? ' · sin conteo de personas' : '');
   // Antes del primer día guardado no hay dato: se dice, no se muestra $0
   const primerPos = stPos.reduce((a, p) => !a || p.day < a ? p.day : a, ''), sinPos = stPos.length > 0 && hasta < primerPos;
   el('stVentas').textContent = gross > 0 ? fmtCOP(gross) : (stPos.length && !sinPos ? '$0' : '—');
