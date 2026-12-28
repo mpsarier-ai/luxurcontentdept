@@ -85,6 +85,12 @@
     <div class="home-foot"><a href="https://chat.whatsapp.com/GCmEivfGHfxL9NwWcES7IF?mode=gi_t" target="_blank" rel="noopener">Grupo del equipo ↗</a><span id="editorList" hidden></span><button id="signOutBtn">Salir</button></div>
   </section>
 
+  <!-- RESUMEN MATUTINO · solo con permiso 'resumen' (assets/matutino.js) -->
+  <section id="hubMatutino" class="hub-section" hidden>
+    <button class="hub-back" data-hub-back>Inicio</button>
+    <div id="mtBody"><div class="fa-empty">Cargando tu resumen…</div></div>
+  </section>
+
   <!-- MARKETING DEPT · calendarios semanales. Los lanzamientos viven en Inicio. -->
   <section id="hubMarketing" class="hub-section" hidden>
     <button class="hub-back" data-hub-back>Inicio</button>
@@ -732,6 +738,7 @@ import { loadStoreStats } from "./assets/tienda-stats.js";
 import { loadProductStatus, renderProductStatus, faAnalyze, faRefineUrgency, faFindActive, onCatalogLoaded } from "./assets/fashionalytics.js";
 import { renderChannels, renderSemaforo, smLoad, smSummary, smVal, smMill } from "./assets/analytics.js";
 import { renderResumen } from "./assets/resumen.js";
+import { renderMatutino, matutinoEntrada } from "./assets/matutino.js";
 import { TD, loadPac, renderTrimestre } from "./assets/trimestre.js";
 import { loadNeedPlan, renderNeed } from "./assets/plan-compra.js";
 import { loadLaunches, openLaunchSheet, openLaunchForProduct } from "./assets/lanzamientos.js";
@@ -1624,8 +1631,9 @@ async function enterApp(){
   // Con catálogo + app.pipeline cargados, refrescá las alertas del brief
   try { renderBriefAlerts(); } catch(_) {}
   // Si la URL pide una sección específica (#marketing | #produccion | #fashionalytics) la abrimos
-  if (['marketing','produccion','fashionalytics','envios','bodega','tienda'].includes(location.hash.slice(1))){
+  if (['marketing','produccion','fashionalytics','envios','bodega','tienda','matutino'].includes(location.hash.slice(1))){
     showHubSection(location.hash.slice(1));
+    if (location.hash === '#matutino') renderMatutino().catch(() => {});
   }
 }
 
@@ -1750,7 +1758,7 @@ async function renderHomeHero(){
       <button data-go="fashionalytics"><span class="v">${goal ? mill(sold) : '—'}</span><span class="l">${goal ? 'de ' + mill(goal) + ' en tienda' : 'tienda hoy'}</span></button>
       <button data-go="produccion"><span class="v">${units.toLocaleString('es-CO')}</span><span class="l">jeans llegan esta semana</span></button>
     </div>
-    `;
+    ${matutinoEntrada()}`;
   el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showHubSection(b.getAttribute('data-go'))));
 }
 

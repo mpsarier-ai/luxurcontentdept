@@ -17,6 +17,7 @@ funciones por token. Fechas en UTC en la base, Bogotá en pantalla.
 | `team_members` | email (pk), name, role (`lead`, `designer`, `producer`, `media_buyer`, `crm_ecommerce`, `viewer`), focus, color, can_approve, **aliases[]**, **perms[]**, **active** | a mano (SQL) | app, edge functions, RLS |
 | `allowed_emails` | legado; ya no lo lee nadie | — | — (borrar cuando haya ventana) |
 | `push_tokens` | device_token por user_email (iOS) | app | daily-piece-digest, inventory-alerts |
+| `resumen_matutino` | una fila por día con `lectura` (titular, 3 decisiones, agenda, correo, resuelto). Personal de MP: RLS por permiso `resumen` | tarea programada de Claude | matutino.js |
 | `agent_keys`, `agent_action_log` | llaves del MCP `luxur-mcp` (hash) y su bitácora | luxur-mcp | luxur-mcp |
 
 Funciones: `team_me()` → mi fila; `has_perm(p)`; `is_team_member()`; `is_collection_viewer()`

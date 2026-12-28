@@ -27,6 +27,7 @@ index.html              hub: HTML, Inicio, login, calendarios (≈120 KB)
 assets/                 index.css · core.js · nav.js · produccion · insumos · plan-compra · bodega (inventario)
                         caja (tienda: caja, transferencias, saldos, pendientes)
                         envios · fashionalytics · analytics · resumen · canal · tienda-stats · trimestre · lanzamientos
+                        matutino (resumen de MP a las 5 am, permiso 'resumen')
 calendars/calendar.html semana de contenido (día/semana, piezas, aprobación)
 bodega.html             bodega en 3D: cajas bodega → tienda y su recepción (escribe en inv_moves)
 coleccion.html          Atelier: referencias y órdenes de colección (permiso 'collection')
