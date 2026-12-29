@@ -541,21 +541,6 @@ function openAsistente(){
   setTimeout(() => document.getElementById('ivAskTxt')?.focus(), 50);
 }
 
-// ─── Excel ────────────────────────────────────────────────────────────────
-async function descargarExcel(btn){
-  btn.disabled = true;
-  try {
-    if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
-    const X = window.XLSX, wb = X.utils.book_new();
-    const filas = st.products.filter(p => !p.archivado || p.tienda || p.bodega).flatMap(p => p.sizes.map(s => ({ Sección: SEC_LBL[p.seccion] || p.seccion, Producto: p.nombre, Talla: s.size, Tienda: s.tienda, Bodega: s.bodega, 'Shopify Medellín': s.shopify ?? '', Diferencia: s.dif ?? '' })));
-    X.utils.book_append_sheet(wb, X.utils.json_to_sheet(filas), 'Inventario');
-    const movs = st.moves.filter(m => !m.anulado_at).flatMap(m => m.lineas.map(l => ({ Fecha: fmtWhen(m.created_at), Tipo: m.cambio ? 'Cambio' : TIPO_LBL[m.tipo] || m.tipo, Referencia: m.ref || '', Producto: byId(l.product_id)?.nombre || l.product_id, Talla: l.size, Cantidad: l.qty, Lugar: l.loc, Nota: m.nota || '' })));
-    X.utils.book_append_sheet(wb, X.utils.json_to_sheet(movs), 'Movimientos');
-    X.writeFile(wb, `Inventario LUXUR ${hoyBog()}.xlsx`);
-  } catch (e){ toast('No se pudo armar el Excel'); }
-  btn.disabled = false;
-}
-
 function toast(msg){
   let t = document.getElementById('ivToast');
   if (!t){ t = document.createElement('div'); t.id = 'ivToast'; t.className = 'iv-toast'; document.body.appendChild(t); }
@@ -570,7 +555,6 @@ document.addEventListener('click', e => {
   const rp = tg.closest('[data-reg-p]'); if (rp) return openRegistrar({ p: rp.getAttribute('data-reg-p') });
   if (tg.closest('#ivRegBtn')) return openRegistrar();
   if (tg.closest('#ivAskBtn')) return openAsistente();
-  if (tg.closest('#ivXlsBtn')) return descargarExcel(tg.closest('#ivXlsBtn'));
   const f = tg.closest('[data-iv-f]'); if (f){ st.filtro = f.getAttribute('data-iv-f'); document.querySelectorAll('[data-iv-f]').forEach(b => b.classList.toggle('on', b === f)); renderStock('tienda'); renderStock('bodega'); return; }
   if (tg.closest('#ivCeros')){ st.ceros = !st.ceros; tg.closest('#ivCeros').classList.toggle('on', st.ceros); renderStock('tienda'); renderStock('bodega'); return; }
   const rv = tg.closest('[data-rev]'); if (rv) return revisarPedido(rv.closest('[data-ord]').getAttribute('data-ord'), rv.getAttribute('data-rev'), rv);
