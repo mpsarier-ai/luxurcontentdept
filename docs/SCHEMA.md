@@ -18,7 +18,7 @@ funciones por token. Fechas en UTC en la base, Bogotá en pantalla.
 | `allowed_emails` | legado; ya no lo lee nadie | — | — (borrar cuando haya ventana) |
 | `push_tokens` | device_token por user_email (iOS) | app | daily-piece-digest, inventory-alerts |
 | `resumen_personal` | una fila por día y por `email` con `lectura` (titular, 3 decisiones, agenda, correo, resuelto). Cada quien lee solo la suya: RLS `email = resumen_dueno()` (correo canónico de quien tiene el permiso `resumen`) | la tarea "Resumen matutino" del Claude de cada persona | matutino.js |
-| `resumen_matutino` | versión anterior (una fila por día, solo MP). Ya nadie la lee desde la app: su política quedó en `false` | — | — |
+| `resumen_matutino` | donde sigue guardando la tarea de la lead (una fila por día). Nadie la lee desde la app (política en `false`): un disparador copia cada lectura a su fila de `resumen_personal` | tarea "Resumen matutino" de la lead | — |
 | `inv_subir_avisos` | tallas ya avisadas como "hay que subir" (producto × talla). Se borra la fila cuando la talla vuelve a tener unidades en tienda | inv-subir-alertas | inv-subir-alertas |
 | `agent_keys`, `agent_action_log` | llaves del MCP `luxur-mcp` (hash) y su bitácora | luxur-mcp | luxur-mcp |
 

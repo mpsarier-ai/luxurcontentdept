@@ -60,3 +60,22 @@ alter policy resumen_matutino_perm on public.resumen_matutino using (false);
 --   insert into public.resumen_personal (dia, email, lectura, lectura_at)
 --   values ((now() at time zone 'America/Bogota')::date, '<correo>', $lectura$ … $lectura$::jsonb, now())
 --   on conflict (dia, email) do update set lectura = excluded.lectura, lectura_at = excluded.lectura_at;
+
+-- La tarea de la lead sigue guardando en resumen_matutino (no se tocó su instrucción): este disparador
+-- copia cada lectura a su fila de resumen_personal, que es lo único que lee la app.
+create or replace function public.resumen_matutino_espejo()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare dueno text;
+begin
+  select t.email into dueno from public.team_members t
+   where t.active and t.role = 'lead' and 'resumen' = any(t.perms) order by t.email limit 1;
+  if dueno is not null and new.lectura is not null then
+    insert into public.resumen_personal (dia, email, lectura, lectura_at)
+    values (new.dia, dueno, new.lectura, coalesce(new.lectura_at, now()))
+    on conflict (dia, email) do update set lectura = excluded.lectura, lectura_at = excluded.lectura_at;
+  end if;
+  return new;
+end $$;
+revoke all on function public.resumen_matutino_espejo() from public, anon, authenticated;
+create or replace trigger resumen_matutino_espejo after insert or update of lectura, lectura_at
+  on public.resumen_matutino for each row execute function public.resumen_matutino_espejo();
