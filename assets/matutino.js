@@ -1,4 +1,4 @@
-// LUXUR Ops · matutino.js — Resumen matutino de MP (dic 2026)
+// LUXUR Ops · matutino.js — Resumen matutino, uno por persona (dic 2026)
 // Una sola pantalla para las 5 am: qué decidir hoy, su día, cómo cerró ayer, los jeans que se van a
 // agotar, la web y el equipo. Estética de Analytics (tarjetas .rz, números de puntos).
 //
@@ -7,8 +7,9 @@
 //    ayer): sales_channel_daily, budget_daily, store_funnel_daily, top-ventas (ShopifyQL), medellin_stock,
 //    pipeline_abierto y calendar_pieces. Si la tarea de la mañana falla, las cifras igual están.
 //  · La lectura (titular, 3 decisiones, agenda, correo, resuelto) la escribe la tarea "Resumen matutino"
-//    de Claude en resumen_matutino.lectura. Tiene agenda y correo personales: la tabla solo la lee quien
-//    tenga el permiso 'resumen' (RLS), y la sección solo se ofrece con ese permiso.
+//    del Claude de cada persona en resumen_personal (una fila por día y por correo). Tiene agenda y
+//    correo personales: cada quien lee solo su fila (RLS por dueño + permiso 'resumen'), y la sección
+//    solo se ofrece con ese permiso. Para quien lo tiene, es la pantalla con la que abre la app.
 import { app, supabase, team, canonicalEmail, hasPerm, escapeHtml, shortNameFa, findCatalogPhoto, sizeOrderIndex, DOW_ABBR } from './core.js';
 import { smLoad } from './analytics.js';
 import { onCatalogLoaded, faFetchTop } from './fashionalytics.js';
@@ -60,7 +61,7 @@ async function cargar(dia){
   const [ms, fn, lec, cals] = await Promise.all([
     Promise.all(meses.map(m => smLoad(m, true))),
     supabase.from('store_funnel_daily').select('day,sessions,carts,checkouts,purchases').gte('day', d14).lte('day', ay),
-    supabase.from('resumen_matutino').select('dia,lectura,lectura_at').eq('dia', dia).maybeSingle(),
+    supabase.from('resumen_personal').select('dia,lectura,lectura_at').eq('dia', dia).maybeSingle(),
     supabase.from('calendars').select('id,start_date,end_date').lte('start_date', dia).gte('end_date', ay),
   ]);
   const dias = ms.flatMap(m => m.days);

@@ -6,6 +6,28 @@ la vieja.
 
 ---
 
+## 2026-12 · Resumen matutino por persona, y como inicio de la app
+
+**Decisión.** El resumen deja de ser solo de MP. La lectura vive en `resumen_personal`, una fila por
+día y por correo, y cada persona con el permiso `resumen` lee únicamente la suya (RLS por dueño). La
+escribe la tarea programada del Claude de cada quien, con su propio correo y agenda. Quien tiene el
+permiso abre la app directo en su resumen; el botón Inicio lleva al hub de siempre.
+
+**Por qué.** Isa necesita el suyo, con su correo y el de la tienda, y un resumen trae correo y agenda:
+no puede ser una fila compartida. Las cifras siguen calculándose en vivo, iguales para las dos.
+
+**Descartado.** Una columna `email` en `resumen_matutino` (su llave es el día, y cambiarla pide un
+`drop`, regla 7) y que un solo Claude escriba el resumen de las dos (no puede leer el correo ajeno).
+
+## 2026-12 · Aviso de "hay que subir"
+
+**Decisión.** `inv-subir-alertas` corre cada 15 min y manda una notificación cuando una talla se
+acaba en tienda y hay en bodega, a quien tenga el permiso `subir`. Un aviso por talla; se rearma
+cuando la talla vuelve a tener unidades en tienda.
+
+**Por qué.** La pestaña Subir ya lo mostraba, pero había que entrar a mirar. La condición sale de
+`inv_por_talla`, la misma vista del inventario.
+
 ## 2026-12 · Resumen matutino dentro de Ops
 
 **Decisión.** El resumen de las 5 am deja de ser un archivo suelto y vive en `#matutino`, con las

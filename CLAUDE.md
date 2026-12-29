@@ -27,7 +27,8 @@ index.html              hub: HTML, Inicio, login, calendarios (≈120 KB)
 assets/                 index.css · core.js · nav.js · produccion · insumos · plan-compra · bodega (inventario)
                         caja (tienda: caja, transferencias, saldos, pendientes)
                         envios · fashionalytics · analytics · tienda-stats · trimestre · lanzamientos
-                        matutino (resumen de MP a las 5 am, permiso 'resumen')
+                        matutino (resumen de las 5 am, uno por persona, permiso 'resumen'; es la
+                        pantalla con la que abre la app para quien lo tiene)
 calendars/calendar.html semana de contenido (día/semana, piezas, aprobación)
 bodega.html             bodega en 3D: cajas bodega → tienda y su recepción (escribe en inv_moves)
 coleccion.html          Atelier: referencias y órdenes de colección (permiso 'collection')
@@ -67,7 +68,7 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
    (`venta-pos-AAAA-MM-DD`, cada 15 min); los pedidos web se descuentan en "Por revisar" con id
    `pedido-web-N`, que impide descontarlos dos veces. Deshacer = `anulado_at`; editar = líneas
    viejas con `replaced_at`. Un conteo genera un ajuste, nunca sobreescribe. Caja y transferencias
-   piden el permiso `caja`.
+   piden el permiso `caja`. Los archivados no se muestran nunca en las listas.
 7. **Supabase por MCP: sin `drop`.** Las sentencias con `drop` (y `apply_migration`) piden una
    confirmación que no llega a pantalla y se quedan colgadas. Usar `create or replace`, `alter …
    add column if not exists`, `revoke`/`grant`, una sentencia lógica por llamada. Lo aplicado se
@@ -91,6 +92,7 @@ docs/                   SCHEMA.md (datos) · DECISIONS.md (por qué)
 | refresh-channels | 1 h | `sales_channel_daily` |
 | refresh-demand | 6 h | `product_intent`, `store_funnel_daily`, `store_searches` |
 | inventory-alerts | 6× día | push a leads, `inventory_alerts_sent` |
+| inv-subir-alertas | 15 min | push a quien tenga el permiso `subir` cuando una talla se acaba en tienda y hay en bodega; `inv_subir_avisos` |
 | daily-piece-digest | 7 am y 5 pm | push al equipo |
 | lifecycle-daily | 6:10 am | estados finales (regla 4) |
 | sync-collect | 5 min | cierra `sync_runs` con la respuesta HTTP |

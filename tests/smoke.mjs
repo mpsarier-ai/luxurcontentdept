@@ -21,7 +21,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 // Páginas y la señal de que cargaron. `ready` se evalúa en la página.
 const PAGES = [
-  { url: '/index.html', name: 'Inicio (hub)', ready: () => document.getElementById('hubGreeting')?.textContent.trim().length > 0 && !document.getElementById('loginOverlay')?.classList.contains('show') },
+  { url: '/index.html', name: 'Inicio (hub)', ready: () => document.getElementById('hubGreeting')?.textContent.trim().length > 0 && !document.getElementById('loginOverlay')?.classList.contains('show') && document.getElementById('hubMatutino')?.classList.contains('open') && document.querySelectorAll('#mtBody .mt-d').length === 3 },
   { url: '/index.html#marketing', name: 'Marketing', ready: () => !document.getElementById('hubMarketing')?.hidden && (document.getElementById('tdCard')?.textContent || '').trim().length > 0 && !!document.getElementById('launchSheet') },
   { url: '/index.html#produccion', name: 'Producción', ready: () => !document.getElementById('hubProduccion')?.hidden && (document.getElementById('inHero')?.textContent || '').trim().length > 0 && document.querySelectorAll('#inItems .inc').length > 0 && !/Cargando/.test(document.getElementById('sbHero')?.textContent || 'Cargando') },
   { url: '/index.html#fashionalytics', name: 'Analytics', ready: () => !document.getElementById('hubFashionalytics')?.hidden && document.querySelectorAll('#anResumen .rz-tile').length === 4 && !!document.querySelector('#anResumen .rz-head .rz-strip .d') && document.querySelectorAll('#smCards .sm-card').length > 0 && document.querySelectorAll('#prodStatus .fj-g').length > 1 && document.querySelectorAll('#prodStatus .fj-card').length > 0 && !!document.getElementById('stKpis') },
