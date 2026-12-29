@@ -109,12 +109,12 @@ function renderStock(loc){
   const el = document.getElementById(loc === 'tienda' ? 'ivTienda' : 'ivBodega'); if (!el) return;
   if (!st.loaded){ el.innerHTML = '<div class="fa-empty">Cargando…</div>'; return; }
   const q = invNorm(st.q);
-  let list = st.products.filter(p => !p.archivado || p.tienda || p.bodega);
+  let list = st.products.filter(p => !p.archivado);
   if (st.filtro !== 'todas') list = list.filter(p => p.seccion === st.filtro);
   if (q) list = list.filter(p => invNorm(p.nombre).includes(q));
   if (!st.ceros) list = list.filter(p => p.sizes.some(s => s[loc] !== 0));
   if (!list.length){ el.innerHTML = `<div class="fa-empty">${q ? 'Nada con esa búsqueda' : loc === 'bodega' ? 'La bodega está vacía. Usa "Registrar mercancía" para cargar lo que entra.' : 'Sin productos'}</div>`; return; }
-  let html = '';
+  let html = st.filtro === 'todas' ? `<div class="eyebrow iv-total"><span>Total ${loc === 'tienda' ? 'tienda' : 'bodega'}</span><span>${list.reduce((n, p) => n + p[loc], 0).toLocaleString('es-CO')} uds</span></div>` : '';
   for (const sec of SECS){
     const items = list.filter(p => p.seccion === sec); if (!items.length) continue;
     html += `<div class="eyebrow"><span>${SEC_LBL[sec]}</span><span>${items.reduce((n, p) => n + p[loc], 0)} uds</span></div><div class="ivl">${items.map(p => ivCard(p, loc)).join('')}</div>`;
@@ -376,7 +376,7 @@ function renderRegistrar(){
   body.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => { reg.modo = b.getAttribute('data-modo'); reg.lineas = []; reg.pedidos = []; reg.notas = []; renderRegistrar(); }));
   body.querySelectorAll('[data-loc]').forEach(b => b.addEventListener('click', () => { reg.loc = b.getAttribute('data-loc'); reg.lineas = reg.lineas.map(l => ({ ...l, u: reg.modo === 'subir' || reg.modo === 'bajar' ? l.u : reg.loc })); renderRegistrar(); }));
   const prodIn = body.querySelector('#ivProd');
-  prodIn.addEventListener('change', () => { const q = invNorm(prodIn.value); const m = st.products.find(x => invNorm(x.nombre) === q) || st.products.filter(x => !x.archivado && invNorm(x.nombre).includes(q))[0]; if (m){ reg.prod = m.id; reg.nota = body.querySelector('#ivNota').value; renderRegistrar(); } });
+  prodIn.addEventListener('change', () => { const q = invNorm(prodIn.value); const m = st.products.find(x => !x.archivado && invNorm(x.nombre) === q) || st.products.filter(x => !x.archivado && invNorm(x.nombre).includes(q))[0]; if (m){ reg.prod = m.id; reg.nota = body.querySelector('#ivNota').value; renderRegistrar(); } });
   body.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
     const k = parseInt(b.getAttribute('data-add'), 10);
     for (const i of body.querySelectorAll('[data-rq]')){
