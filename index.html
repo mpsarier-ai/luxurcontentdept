@@ -1613,6 +1613,11 @@ async function enterApp(){
     showHubSection(location.hash.slice(1));
     if (location.hash === '#matutino') renderMatutino().catch(() => {});
   }
+  // Sin sección pedida, quien tiene resumen matutino abre siempre en él (el botón Inicio lleva al hub)
+  else if (!location.hash && hasPerm('resumen')){
+    showHubSection('matutino');
+    renderMatutino().catch(() => {});
+  }
 }
 
 // Navegación del hub: ver assets/nav.js

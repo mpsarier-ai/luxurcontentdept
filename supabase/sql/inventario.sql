@@ -259,3 +259,22 @@ alter table public.inv_restock_eventos enable row level security;
 create policy inv_restock_eventos_team on public.inv_restock_eventos for select to authenticated using (public.is_team_member());
 -- inv_upsert_restocks(p jsonb): upsert por (product_title, day). Solo service role.
 revoke execute on function public.inv_upsert_restocks(jsonb) from public, anon, authenticated;
+
+
+-- ═══ Aviso de "hay que subir" (aplicado 29 dic 2026) ═══
+-- Lo usa la edge function inv-subir-alertas (cada 15 min): tallas ya avisadas, para avisar una sola vez.
+-- La fila se borra cuando la talla vuelve a tener unidades en tienda. Solo rol de servicio.
+create table if not exists public.inv_subir_avisos (
+  product_id text not null,
+  size text not null,
+  avisado_at timestamptz not null default now(),
+  primary key (product_id, size)
+);
+alter table public.inv_subir_avisos enable row level security;
+revoke all on public.inv_subir_avisos from public, anon, authenticated;
+grant all on public.inv_subir_avisos to service_role;
+-- A quién le llega: team_members con 'subir' en perms (dar el aviso = agregar el permiso).
+select cron.schedule('inv-subir-alertas-15min', '5,20,35,50 * * * *',
+  $$select public.sync_call('inv-subir-alertas-15min', 'https://nrpgtlcdvtesjbxpkxha.supabase.co/functions/v1/inv-subir-alertas', '{}'::jsonb, 60000);$$);
+insert into public.sync_expectations (job, label, every_minutes) values ('inv-subir-alertas-15min', 'Avisos de subir a tienda', 15)
+  on conflict (job) do nothing;

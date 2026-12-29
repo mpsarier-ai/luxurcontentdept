@@ -17,7 +17,9 @@ funciones por token. Fechas en UTC en la base, Bogotá en pantalla.
 | `team_members` | email (pk), name, role (`lead`, `designer`, `producer`, `media_buyer`, `crm_ecommerce`, `viewer`), focus, color, can_approve, **aliases[]**, **perms[]**, **active** | a mano (SQL) | app, edge functions, RLS |
 | `allowed_emails` | legado; ya no lo lee nadie | — | — (borrar cuando haya ventana) |
 | `push_tokens` | device_token por user_email (iOS) | app | daily-piece-digest, inventory-alerts |
-| `resumen_matutino` | una fila por día con `lectura` (titular, 3 decisiones, agenda, correo, resuelto). Personal de MP: RLS por permiso `resumen` | tarea programada de Claude | matutino.js |
+| `resumen_personal` | una fila por día y por `email` con `lectura` (titular, 3 decisiones, agenda, correo, resuelto). Cada quien lee solo la suya: RLS `email = resumen_dueno()` (correo canónico de quien tiene el permiso `resumen`) | la tarea "Resumen matutino" del Claude de cada persona | matutino.js |
+| `resumen_matutino` | versión anterior (una fila por día, solo MP). Ya nadie la lee desde la app: su política quedó en `false` | — | — |
+| `inv_subir_avisos` | tallas ya avisadas como "hay que subir" (producto × talla). Se borra la fila cuando la talla vuelve a tener unidades en tienda | inv-subir-alertas | inv-subir-alertas |
 | `agent_keys`, `agent_action_log` | llaves del MCP `luxur-mcp` (hash) y su bitácora | luxur-mcp | luxur-mcp |
 
 Funciones: `team_me()` → mi fila; `has_perm(p)`; `is_team_member()`; `is_collection_viewer()`
