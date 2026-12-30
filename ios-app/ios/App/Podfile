@@ -22,4 +22,11 @@ end
 
 post_install do |installer|
   assertDeploymentTarget(installer)
+  # Los pods de Capacitor 6 declaran iOS 13 y el Xcode actual solo acepta 15.0 en adelante:
+  # se alinean con el deployment target de la app.
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+    end
+  end
 end
